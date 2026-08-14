@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import EstudianteSidebar from '@/app/(components)/EstudianteSidebar';
 import {
   Receipt,
   ArrowLeft,
@@ -158,20 +159,13 @@ export default function MisPagosPage() {
   }
 
   return (
-    <div className="container mx-auto py-8 px-4">
+    <div className="container mx-auto py-16 px-4">
+      <EstudianteSidebar />
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mb-2 -ml-2 text-gray-600"
-              onClick={() => router.push('/dashboard')}
-            >
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Volver
-            </Button>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
+            
+            <h1 className="text-2xl font-bold flex items-center gap-4">
               <Receipt className="h-6 w-6" />
               Mis Pagos
             </h1>

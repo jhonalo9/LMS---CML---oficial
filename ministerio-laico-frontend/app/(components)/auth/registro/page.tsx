@@ -12,6 +12,17 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import LoadingSpinner from '../../LoadingSpinner';
+import FullScreenLoading from '@/app/(components)/FullScreenLoading';
+
+
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { CheckCircle2 } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -42,6 +53,7 @@ export default function RegisterPage() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [modalExitoOpen, setModalExitoOpen] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,11 +96,11 @@ export default function RegisterPage() {
       });
       
       if (response.success) {
-        setSuccess('¡Registro exitoso! Por favor verifica tu email para activar tu cuenta.');
-        setTimeout(() => {
-          router.push('/auth/login');
-        }, 5000);
-      }
+  setModalExitoOpen(true);
+  setTimeout(() => {
+    router.push('/auth/login');
+  }, 2000); // 4 segundos, ajusta a tu gusto
+}
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error en el registro. Por favor verifica tus datos.');
     } finally {
@@ -102,17 +114,8 @@ export default function RegisterPage() {
   };
 
   if (submitting) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-600 via-emerald-600 to-yellow-500 p-4">
-        <LoadingSpinner 
-          text="Creando tu cuenta..."
-          size="xl"
-          fullScreen={true}
-          className="text-white"
-        />
-      </div>
-    );
-  }
+  return <FullScreenLoading text="Creando tu cuenta..." />;
+}
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-600 via-emerald-600 to-yellow-500 p-4 py-8 overflow-y-auto">
@@ -457,6 +460,32 @@ export default function RegisterPage() {
         </form>
       </Card>
       </div>
+
+      {/* Modal de Registro Exitoso */}
+<Dialog open={modalExitoOpen} onOpenChange={() => {}}>
+  <DialogContent 
+    className="sm:max-w-md text-center border-0 shadow-2xl [&>button]:hidden"
+  >
+    <DialogHeader className="items-center space-y-4">
+      <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+        <CheckCircle2 className="h-9 w-9 text-green-600" />
+      </div>
+      <DialogTitle className="text-2xl font-bold text-gray-800">
+        ¡Registro Exitoso!
+      </DialogTitle>
+      <DialogDescription className="text-base text-gray-600">
+        Tu cuenta fue creada correctamente. Revisa tu email para verificar tu cuenta antes de iniciar sesión.
+      </DialogDescription>
+    </DialogHeader>
+
+    <Button
+      className="w-full mt-4 bg-gradient-to-r from-green-600 via-emerald-600 to-yellow-500 hover:from-green-700 hover:via-emerald-700 hover:to-yellow-600 text-white font-bold"
+      onClick={() => router.push('/auth/login')}
+    >
+      Ir a Iniciar Sesión
+    </Button>
+  </DialogContent>
+</Dialog>
     </div>
   );
 }

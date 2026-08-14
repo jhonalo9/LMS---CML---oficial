@@ -97,7 +97,22 @@ export const obtenerMisInscripciones = async (req: Request, res: Response) => {
             codigoCurso: true,
             numeroOrden: true,
             imagenPortada: true,
-            totalUnidades: true
+            totalUnidades: true,
+            profesores: {
+      where: {
+        esPrincipal: true
+      },
+      include: {
+        profesor: {
+          select: {
+            nombres: true,
+            apellidos: true,
+            fotoPerfil: true
+          }
+        }
+      }
+    }
+
           }
         },
         matricula: {

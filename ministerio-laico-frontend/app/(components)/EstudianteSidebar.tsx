@@ -8,7 +8,7 @@ import { useAuthStore } from '@/app/src/lib/store/authStore';
 import {
   LayoutDashboard,
   BookOpen,
-  FileCheck2,
+  HandCoins,
   Video,
   Award,
   LogOut,
@@ -19,8 +19,8 @@ import {
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/cursos', label: 'Cursos', icon: BookOpen },
-  { href: '/estudiante/examenes', label: 'Exámenes', icon: FileCheck2 },
-  { href: '/estudiante/clases-en-vivo', label: 'Clases en vivo', icon: Video },
+  { href: '/estudiante/mis-pagos', label: 'Mis Pagos', icon: HandCoins },
+  //{ href: '/estudiante/clases-en-vivo', label: 'Clases en vivo', icon: Video },
   { href: '/estudiante/certificados', label: 'Certificados', icon: Award }
 ];
 
@@ -36,7 +36,7 @@ export default function EstudianteSidebar() {
 
   const contenidoNav = (
     <>
-      <div className="flex items-center gap-3 px-6 py-6 border-b border-white/10">
+      <div className="flex items-center gap-3 px-6 py-9 border-b border-white/10">
         <img src="/logo.png" alt="Logo" className="h-10 w-10 object-contain flex-shrink-0" />
         <span className="font-bold text-lg leading-tight">
           Ministerio
@@ -90,7 +90,7 @@ export default function EstudianteSidebar() {
       </button>
 
       {/* Sidebar fijo - desktop */}
-      <aside className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-64 bg-gradient-to-b from-green-800 to-green-900 text-white z-40">
+      <aside className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-50 bg-gradient-to-b from-green-800 to-green-900 text-white z-40">
         {contenidoNav}
       </aside>
 

@@ -138,6 +138,10 @@ export const estudianteService = {
     }
   },
 
+
+
+  
+
   /**
    * Obtener datos necesarios para redirección
    */
@@ -184,4 +188,70 @@ export const estudianteService = {
 
     return { url, datos, estado };
   }
+};
+
+
+
+// ==================== ACTIVIDADES (Estudiante) ====================
+export const estudianteActividadesService = {
+  // Listar actividades de un curso
+  listarActividadesCurso: async (cursoId: number) => {
+    const response = await apiClient.get(`/actividades/curso/${cursoId}`);
+    return response.data;
+  },
+
+  // Listar actividades de una unidad
+  listarActividadesUnidad: async (unidadId: number) => {
+    const response = await apiClient.get(`/actividades/unidad/${unidadId}`);
+    return response.data;
+  },
+
+  // Obtener actividad con detalle
+  obtenerActividad: async (id: number) => {
+    const response = await apiClient.get(`/actividades/${id}`);
+    return response.data;
+  },
+
+  // Entregar actividad
+  entregarActividad: async (actividadId: number, formData: FormData) => {
+    const response = await apiClient.post(`/actividades/${actividadId}/entregar`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  // Obtener mis entregas de un curso
+  obtenerMisEntregas: async (cursoId: number) => {
+    const response = await apiClient.get(`/actividades/curso/${cursoId}/mis-entregas`);
+    return response.data;
+  },
+
+  // Obtener todas mis entregas
+  obtenerTodasMisEntregas: async () => {
+    const response = await apiClient.get('/actividades/mis-entregas');
+    return response.data;
+  },
+};
+
+// ==================== ASISTENCIA (Estudiante) ====================
+export const estudianteAsistenciaService = {
+  // Obtener mi asistencia en un curso
+  obtenerMiAsistencia: async (cursoId: number) => {
+    const response = await apiClient.get(`/asistencia/curso/${cursoId}/mi-asistencia`);
+    return response.data;
+  },
+
+  // Obtener resumen de mi asistencia en todos los cursos
+  obtenerMiResumenAsistencia: async () => {
+    const response = await apiClient.get('/asistencia/mi-resumen');
+    return response.data;
+  },
+};
+
+// Exportar todo como un objeto
+export const estudianteAPI = {
+  actividades: estudianteActividadesService,
+  asistencia: estudianteAsistenciaService,
 };

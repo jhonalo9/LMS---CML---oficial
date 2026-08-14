@@ -8,6 +8,8 @@ import contenidosRoutes from './contenidos.routes';
 import pagosRoutes from './pagos.routes';
 /*import certificadosRoutes from './certificados.routes';*/
 import adminRoutes from './admin.routes';
+import actividadesRoutes from './actividad.routes';
+import asistenciaRoutes from './asistencia.routes';
 
 
 const router = Router();
@@ -22,6 +24,10 @@ router.use('/evaluaciones', evaluacionesRoutes);
 router.use('/contenidos', contenidosRoutes);
 router.use('/pagos', pagosRoutes);
 /*router.use('/certificados', certificadosRoutes);*/
+
+
+router.use('/actividades', actividadesRoutes);
+router.use('/asistencia', asistenciaRoutes);
 
 // Rutas admin
 router.use('/admin', adminRoutes);

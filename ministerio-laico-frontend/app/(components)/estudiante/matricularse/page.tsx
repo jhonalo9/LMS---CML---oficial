@@ -50,8 +50,10 @@ export default function MatricularsePage() {
         respuestasAdicionales: respuestas
       });
 
+      console.log('Respuesta crear matrícula:', response.data);
+
       if (response.data.success) {
-        router.push(`/estudiante/pagar-matricula/${response.data.data.id}`);
+        router.push(`/estudiante/pagar-matricula/${response.data.data.matricula.id}`);
       } else {
         setError(response.data.message || 'Error al crear matrícula');
       }

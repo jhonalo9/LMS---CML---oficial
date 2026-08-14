@@ -135,11 +135,12 @@ model Curso {
   fechaCreacion     DateTime @default(now())
 
   // Relaciones
-  unidades      Unidad[]
-  profesores    ProfesorCurso[]
-  inscripciones InscripcionCurso[]
-  evaluaciones  Evaluacion[]
-  clasesZoom    ClaseZoom[]
+  unidades        Unidad[]
+  profesores      ProfesorCurso[]
+  inscripciones   InscripcionCurso[]
+  evaluaciones    Evaluacion[]
+  clasesZoom      ClaseZoom[]
+  componentesNota ComponenteNota[]
 
   @@unique([numeroOrden, esCurricular])
 }
@@ -169,10 +170,12 @@ model Unidad {
   activa       Boolean @default(true)
 
   // Relaciones
-  curso        Curso        @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  curso        Curso            @relation(fields: [cursoId], references: [id], onDelete: Cascade)
   contenidos   Contenido[]
   evaluaciones Evaluacion[]
   clasesZoom   ClaseZoom[]
+  indicadores  IndicadorLogro[]
+  actividades  Actividad[]
 
   @@unique([cursoId, numeroUnidad])
 }
@@ -232,15 +235,32 @@ model ClaseZoom {
   @@index([fechaHoraInicio])
 }
 
+//nuevos
+
+model IndicadorLogro {
+  id          Int     @id @default(autoincrement())
+  unidadId    Int
+  titulo      String
+  descripcion String? @db.Text
+  orden       Int
+  activo      Boolean @default(true)
+
+  unidad Unidad @relation(fields: [unidadId], references: [id], onDelete: Cascade)
+
+  @@index([unidadId])
+}
+
 enum TipoEvaluacion {
   evaluacion_unidad
   examen_final
+  test
 }
 
 model Evaluacion {
   id                         Int            @id @default(autoincrement())
   cursoId                    Int
   unidadId                   Int?
+  instrumentoId              Int?
   numeroEvaluacion           Int
   titulo                     String
   descripcion                String?        @db.Text
@@ -255,11 +275,101 @@ model Evaluacion {
   activa                     Boolean        @default(true)
   fechaCreacion              DateTime       @default(now())
 
+  instrumento InstrumentoEvaluacion? @relation(fields: [instrumentoId], references: [id], onDelete: SetNull)
+
   // Relaciones
   curso      Curso                 @relation(fields: [cursoId], references: [id], onDelete: Cascade)
   unidad     Unidad?               @relation(fields: [unidadId], references: [id], onDelete: SetNull)
   preguntas  PreguntaEvaluacion[]
   resultados ResultadoEvaluacion[]
+}
+
+enum TipoActividad {
+  tarea
+  lectura
+  exposicion
+  trabajo_individual
+  trabajo_grupal
+  investigacion
+  participacion
+  foro
+  proyecto
+}
+
+model Actividad {
+  id               Int           @id @default(autoincrement())
+  unidadId         Int
+  titulo           String
+  descripcion      String?       @db.Text
+  tipo             TipoActividad
+  puntuacionMaxima Decimal?      @db.Decimal(5, 2)
+  fechaInicio      DateTime?
+  fechaEntrega     DateTime?
+  instrucciones    String?       @db.Text
+  activo           Boolean       @default(true)
+  fechaCreacion    DateTime      @default(now())
+
+  unidad   Unidad             @relation(fields: [unidadId], references: [id], onDelete: Cascade)
+  entregas EntregaActividad[]
+
+  @@index([unidadId])
+}
+
+enum EstadoEntrega {
+  pendiente
+  entregado
+  tardio
+  calificado
+}
+
+model EntregaActividad {
+  id                 Int           @id @default(autoincrement())
+  actividadId        Int
+  inscripcionCursoId Int
+  contenido          String?       @db.Text
+  archivoUrl         String?
+  fechaEntrega       DateTime?
+  estado             EstadoEntrega @default(pendiente)
+  puntuacion         Decimal?      @db.Decimal(5, 2)
+  retroalimentacion  String?       @db.Text
+  fechaCalificacion  DateTime?
+
+  actividad        Actividad        @relation(fields: [actividadId], references: [id], onDelete: Cascade)
+  inscripcionCurso InscripcionCurso @relation(fields: [inscripcionCursoId], references: [id], onDelete: Cascade)
+
+  @@unique([actividadId, inscripcionCursoId])
+  @@index([inscripcionCursoId])
+}
+
+enum EstadoAsistencia {
+  presente
+  ausente
+  tardanza
+  justificado
+}
+
+model Asistencia {
+  id                 Int              @id @default(autoincrement())
+  inscripcionCursoId Int
+  fecha              DateTime
+  estado             EstadoAsistencia
+  minutosTardanza    Int?
+  observacion        String?
+
+  inscripcionCurso InscripcionCurso @relation(fields: [inscripcionCursoId], references: [id], onDelete: Cascade)
+
+  @@unique([inscripcionCursoId, fecha])
+  @@index([inscripcionCursoId])
+}
+
+model InstrumentoEvaluacion {
+  id          Int     @id @default(autoincrement())
+  nombre      String
+  descripcion String? @db.Text
+  criterios   Json?
+  activo      Boolean @default(true)
+
+  evaluaciones Evaluacion[]
 }
 
 enum TipoPregunta {
@@ -309,6 +419,10 @@ model InscripcionCurso {
   fechaInicio        DateTime?
   fechaFinalizacion  DateTime?
 
+  asistencias       Asistencia[]
+  entregasActividad EntregaActividad[]
+  participaciones   Participacion[]
+
   // Relaciones
   usuario              Usuario               @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   matricula            Matricula             @relation(fields: [matriculaId], references: [id], onDelete: Cascade)
@@ -318,6 +432,43 @@ model InscripcionCurso {
 
   @@unique([usuarioId, cursoId])
   @@index([estadoCurso])
+}
+
+model Participacion {
+  id                 Int      @id @default(autoincrement())
+  inscripcionCursoId Int
+  fecha              DateTime @default(now())
+  descripcion        String?  @db.Text
+  puntuacion         Decimal? @db.Decimal(5, 2)
+
+  inscripcionCurso InscripcionCurso @relation(fields: [inscripcionCursoId], references: [id], onDelete: Cascade)
+
+  @@index([inscripcionCursoId])
+}
+
+enum TipoComponenteNota {
+  asistencia
+  participacion
+  lectura
+  tarea
+  trabajo
+  exposicion
+  evaluacion
+  examen_final
+}
+
+model ComponenteNota {
+  id         Int                @id @default(autoincrement())
+  cursoId    Int
+  nombre     String
+  tipo       TipoComponenteNota
+  porcentaje Decimal            @db.Decimal(5, 2)
+  orden      Int
+  activo     Boolean            @default(true)
+
+  curso Curso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+
+  @@index([cursoId])
 }
 
 model ProgresoContenido {

@@ -14,6 +14,13 @@ export const cursosService = {
     return response.data;
   },
 
+//NUEVO: Obtener estudiantes de un curso
+
+  obtenerEstudiantesCurso: async (cursoId: number) => {
+    const response = await apiClient.get(`/inscripciones/curso/${cursoId}`);
+    return response.data;
+  },
+
   // Obtener unidades de un curso
   obtenerUnidadesCurso: async (cursoId: number) => {
     const response = await apiClient.get(`/cursos/${cursoId}/unidades`);
@@ -223,6 +230,161 @@ export const clasesZoomService = {
   },
 };
 
+
+
+export const actividadesService = {
+  // Crear actividad
+  crearActividad: async (data: {
+    unidadId: number;
+    titulo: string;
+    descripcion?: string;
+    tipo: 'tarea' | 'cuestionario' | 'foro' | 'proyecto';
+    fechaLimite?: string;
+    puntuacionMaxima?: number;
+    instrucciones?: string;
+  }) => {
+    const response = await apiClient.post('/actividades', data);
+    return response.data;
+  },
+
+  // Listar actividades de una unidad
+  listarActividadesUnidad: async (unidadId: number) => {
+    const response = await apiClient.get(`/actividades/unidad/${unidadId}`);
+    return response.data;
+  },
+
+  // Listar actividades de un curso
+  listarActividadesCurso: async (cursoId: number) => {
+    const response = await apiClient.get(`/actividades/curso/${cursoId}`);
+    return response.data;
+  },
+
+  // Obtener actividad por ID
+  obtenerActividad: async (id: number) => {
+    const response = await apiClient.get(`/actividades/${id}`);
+    return response.data;
+  },
+
+  // Actualizar actividad
+  actualizarActividad: async (id: number, data: {
+    titulo?: string;
+    descripción?: string;
+    tipo?: 'tarea' | 'cuestionario' | 'foro' | 'proyecto';
+    fechaLimite?: string;
+    puntuacionMaxima?: number;
+    instrucciones?: string;
+  }) => {
+    const response = await apiClient.put(`/actividades/${id}`, data);
+    return response.data;
+  },
+
+  // Eliminar actividad
+  eliminarActividad: async (id: number) => {
+    const response = await apiClient.delete(`/actividades/${id}`);
+    return response.data;
+  },
+
+  // Listar entregas de una actividad
+  listarEntregasActividad: async (actividadId: number) => {
+    const response = await apiClient.get(`/actividades/${actividadId}/entregas`);
+    return response.data;
+  },
+
+  // Listar entregas pendientes de calificar
+  listarEntregasPendientes: async () => {
+    const response = await apiClient.get('/actividades/entregas/pendientes');
+    return response.data;
+  },
+
+  // Calificar entrega
+  calificarEntrega: async (id: number, data: {
+    calificacion: number;
+    retroalimentacion?: string;
+  }) => {
+    const response = await apiClient.put(`/actividades/entregas/${id}/calificar`, data);
+    return response.data;
+  },
+};
+
+// ==================== ASISTENCIA ====================
+export const asistenciaService = {
+  // Registrar asistencia individual
+  registrarAsistencia: async (data: {
+    cursoId: number;
+    inscripcionCursoId: number; 
+    fecha: string;
+    estado: 'presente' | 'ausente' | 'justificado' | 'tardanza';
+    observaciones?: string;
+  }) => {
+    const response = await apiClient.post('/asistencia', data);
+    return response.data;
+  },
+
+  // Registrar asistencia en lote
+  registrarAsistenciaLote: async (data: {
+    cursoId: number;
+    fecha: string;
+    asistencias: Array<{
+      inscripcionCursoId: number; 
+      estado: 'presente' | 'ausente' | 'justificado' | 'tardanza';
+      observaciones?: string;
+    }>;
+  }) => {
+    const response = await apiClient.post('/asistencia/lote', data);
+    return response.data;
+  },
+
+  // Listar asistencia por fecha
+  listarAsistenciaPorFecha: async (cursoId: number, fecha: string) => {
+    const response = await apiClient.get(`/asistencia/curso/${cursoId}/fecha?fecha=${fecha}`);
+    return response.data;
+  },
+
+  // Listar fechas con asistencia
+  listarFechasConAsistencia: async (cursoId: number) => {
+    const response = await apiClient.get(`/asistencia/curso/${cursoId}/fechas`);
+    return response.data;
+  },
+
+  // Listar historial de asistencia de un curso
+  listarAsistenciaCurso: async (cursoId: number, fechaInicio?: string, fechaFin?: string) => {
+    let url = `/asistencia/curso/${cursoId}/historial`;
+    const params = new URLSearchParams();
+    if (fechaInicio) params.append('fechaInicio', fechaInicio);
+    if (fechaFin) params.append('fechaFin', fechaFin);
+    if (params.toString()) url += `?${params.toString()}`;
+    const response = await apiClient.get(url);
+    return response.data;
+  },
+
+  // Obtener resumen de asistencia de un curso
+  obtenerResumenAsistenciaCurso: async (cursoId: number) => {
+    const response = await apiClient.get(`/asistencia/curso/${cursoId}/resumen`);
+    return response.data;
+  },
+
+  // Actualizar asistencia
+  actualizarAsistencia: async (id: number, data: {
+    estado: 'presente' | 'ausente' | 'justificado' | 'tardanza';
+    observaciones?: string;
+  }) => {
+    const response = await apiClient.put(`/asistencia/${id}`, data);
+    return response.data;
+  },
+
+  // Eliminar asistencia
+  eliminarAsistencia: async (id: number) => {
+    const response = await apiClient.delete(`/asistencia/${id}`);
+    return response.data;
+  },
+
+  // Obtener mi asistencia (para estudiantes)
+  obtenerMiAsistencia: async (cursoId: number) => {
+    const response = await apiClient.get(`/asistencia/curso/${cursoId}/mi-asistencia`);
+    return response.data;
+  },
+};
+
 // ==================== DASHBOARD STATS ====================
 export const dashboardService = {
   // Obtener estadísticas generales del profesor
@@ -302,6 +464,8 @@ export const profesorAPI = {
   clasesZoom: clasesZoomService,
   dashboard: dashboardService,
   upload: uploadHelper,
+  actividades: actividadesService,  // <-- Agregar
+  asistencia: asistenciaService, 
 };
 
 export default profesorAPI;

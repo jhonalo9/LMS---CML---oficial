@@ -22,8 +22,18 @@ import {
   Smartphone,
   Wallet,
   InfoIcon,
-  Sparkles
+  Sparkles,
+  CheckCircle2
 } from 'lucide-react';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import apiClient from '@/app/src/lib/api/client';
 import LoadingSpinner from '@/app/(components)/LoadingSpinner';
 import useNiubizCheckout from '@/app/src/hooks/useNiubizCheckout';
@@ -69,6 +79,7 @@ export default function PagarMatriculaPage() {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
   const [dataCargada, setDataCargada] = useState(false);
+  const [modalExitoOpen, setModalExitoOpen] = useState(false);
 
   const { abrirCheckout } = useNiubizCheckout();
 
@@ -186,7 +197,10 @@ export default function PagarMatriculaPage() {
       });
 
       if (autorizacion.data.success) {
-        router.push('/estudiante/pago-exitoso');
+        setModalExitoOpen(true);
+  setTimeout(() => {
+    router.push('/estudiante/cursos');
+  }, 1500);
       } else {
         setError(autorizacion.data.message || 'El pago no pudo ser autorizado');
       }
@@ -592,10 +606,37 @@ export default function PagarMatriculaPage() {
             </div>
           </CardContent>
         </Card>
-
-        
       </div>
     </div>
+
+
+    <Dialog open={modalExitoOpen} onOpenChange={() => {}}>
+  <DialogContent 
+    className="sm:max-w-md text-center border-0 shadow-2xl [&>button]:hidden"
+  >
+    <DialogHeader className="items-center space-y-4">
+      <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+        <CheckCircle2 className="h-9 w-9 text-green-600" />
+      </div>
+      <DialogTitle className="text-2xl font-bold text-gray-800">
+        ¡Pago Exitoso!
+      </DialogTitle>
+      <DialogDescription className="text-base text-gray-600">
+        Tu pago fue Exitoso.
+      </DialogDescription>
+    </DialogHeader>
+
+    <Button
+      className="w-full mt-4 bg-gradient-to-r from-green-600 via-emerald-600 to-yellow-500 hover:from-green-700 hover:via-emerald-700 hover:to-yellow-600 text-white font-bold"
+      onClick={() => router.push('/dashboard')}
+    >
+      Ir al Dashboard
+    </Button>
+  </DialogContent>
+</Dialog>
+
+
+    
     </div>
 
   );

@@ -304,13 +304,22 @@ export const iniciarPagoGateway = async (req: Request, res: Response) => {
       metodoPago: metodoPagoInput,
       descripcion,
       returnUrl,
-      cancelUrl
+      cancelUrl,
+      inscripciones
     } = req.body;
 
     const idReferencia = parseInt(idReferenciaRaw, 10);
     if (isNaN(idReferencia) || idReferencia <= 0) {
       return sendError(res, 'ID de referencia inválido', 400);
     }
+
+    let inscripcionesIds: number[] = [];
+    if (Array.isArray(inscripciones) && inscripciones.length > 0) {
+      inscripcionesIds = inscripciones
+        .map((id: any) => parseInt(id, 10))
+        .filter((id: number) => !isNaN(id));
+    }
+    const esPagoMultiple = inscripcionesIds.length > 1;
 
     // Validar y convertir método de pago
     const metodoPago = validateMetodoPagoGateway(metodoPagoInput);
@@ -362,7 +371,9 @@ export const iniciarPagoGateway = async (req: Request, res: Response) => {
         detallesPago: {
           descripcion,
           returnUrl,
-          cancelUrl
+          cancelUrl,
+          inscripcionesIds: esPagoMultiple ? inscripcionesIds : undefined,
+          esPagoMultiple
         }
       }
     });

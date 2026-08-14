@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useAuthStore } from '@/app/src/lib/store/authStore';
 import { Loader2 } from 'lucide-react';
+import FullScreenLoading from '@/app/(components)/FullScreenLoading';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -99,6 +100,10 @@ export default function LoginPage() {
     }
   };
 
+  if (redirecting) {
+  return <FullScreenLoading text="Verificando tu cuenta..." />;
+}
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-900 via-green-700 to-green-800 p-4">
       <Card className="w-full max-w-md">
@@ -119,12 +124,7 @@ export default function LoginPage() {
               </Alert>
             )}
             
-            {redirecting && (
-              <Alert>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <AlertDescription>Verificando tu cuenta...</AlertDescription>
-              </Alert>
-            )}
+           
             
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>

@@ -16,10 +16,36 @@ import { Separator } from '@/components/ui/separator';
 import {
   BookOpen, FileText, FileQuestion, Award, Video,
   Download, PlayCircle, CheckCircle, Calendar,
-  ChevronRight, Clock, BarChart3, Users, FileArchive
+  ChevronRight, Clock, BarChart3, Users, FileArchive,
+  XCircle,
+  AlertCircle,
+  ClipboardList,
+  Eye,
+  Upload,
+  UserCheck
 } from 'lucide-react';
 import Link from 'next/link';
-import { NotasResponse } from '@/app/src/types';
+import { Actividad, AsistenciaEstudiante, Entrega, NotasResponse } from '@/app/src/types';
+import { estudianteActividadesService, estudianteAsistenciaService } from '@/app/src/lib/api/estudianteService';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function CursoDetallePage() {
   const params = useParams();
@@ -33,9 +59,30 @@ export default function CursoDetallePage() {
   const [evaluaciones, setEvaluaciones] = useState<any[]>([]);
   const [clasesZoom, setClasesZoom] = useState<any[]>([]);
   const [notas, setNotas] = useState<NotasResponse | null>(null);
+
+
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('contenido');
   const [unidadesExpandidas, setUnidadesExpandidas] = useState<number[]>([]);
+
+
+
+
+   // Estados para Actividades
+  const [actividades, setActividades] = useState<Actividad[]>([]);
+  const [misEntregas, setMisEntregas] = useState<Entrega[]>([]);
+  const [selectedActividad, setSelectedActividad] = useState<Actividad | null>(null);
+  const [showEntregaModal, setShowEntregaModal] = useState(false);
+  const [showDetalleModal, setShowDetalleModal] = useState(false);
+  const [archivoSeleccionado, setArchivoSeleccionado] = useState<File | null>(null);
+  const [comentario, setComentario] = useState('');
+  const [subiendo, setSubiendo] = useState(false);
+  
+  // Estados para Asistencia
+  const [asistencia, setAsistencia] = useState<AsistenciaEstudiante | null>(null);
+  const [showHistorial, setShowHistorial] = useState(false);
+
+
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -79,12 +126,53 @@ export default function CursoDetallePage() {
       setClasesZoom(zoomRes.data || []);
     }
 
+
+    // Obtener actividades
+      await cargarActividades();
+      
+      // Obtener asistencia
+      await cargarAsistencia();
+
+
   } catch (error) {
     console.error('Error cargando datos del curso:', error);
   } finally {
     setLoading(false);
   }
 };
+
+
+
+
+ const cargarActividades = async () => {
+    try {
+      const response = await estudianteActividadesService.listarActividadesCurso(cursoId);
+      const data = response?.data || [];
+      setActividades(Array.isArray(data) ? data : []);
+      
+      // Cargar mis entregas
+      const entregasRes = await estudianteActividadesService.obtenerMisEntregas(cursoId);
+      const entregasData = entregasRes?.data || [];
+      setMisEntregas(Array.isArray(entregasData) ? entregasData : []);
+    } catch (error) {
+      console.error('Error cargando actividades:', error);
+      setActividades([]);
+      setMisEntregas([]);
+    }
+  };
+
+  const cargarAsistencia = async () => {
+    try {
+      const response = await estudianteAsistenciaService.obtenerMiAsistencia(cursoId);
+      const data = response?.data || null;
+      setAsistencia(data);
+    } catch (error) {
+      console.error('Error cargando asistencia:', error);
+      setAsistencia(null);
+    }
+  };
+
+
 
   const loadContenidosUnidad = async (unidadId: number) => {
     try {
@@ -110,6 +198,87 @@ export default function CursoDetallePage() {
       }
     }
   };
+
+
+   const getEstadoEntrega = (actividadId: number) => {
+    return misEntregas.find(e => e.actividadId === actividadId);
+  };
+
+
+  const getIconoTipoActividad = (tipo: string) => {
+    const icons = {
+      tarea: '📝',
+      cuestionario: '📋',
+      foro: '💬',
+      proyecto: '📊'
+    };
+    return icons[tipo as keyof typeof icons] || '📄';
+  };
+
+  const getColorEstadoEntrega = (estado: string) => {
+    const colors = {
+      entregado: 'bg-yellow-100 text-yellow-700',
+      calificado: 'bg-green-100 text-green-700',
+      atrasado: 'bg-red-100 text-red-700'
+    };
+    return colors[estado as keyof typeof colors] || 'bg-gray-100 text-gray-700';
+  };
+
+  const handleEntregarActividad = async () => {
+    if (!selectedActividad) return;
+    if (!archivoSeleccionado) {
+      alert('Por favor selecciona un archivo para entregar');
+      return;
+    }
+
+    try {
+      setSubiendo(true);
+      const formData = new FormData();
+      formData.append('archivo', archivoSeleccionado);
+      if (comentario) {
+        formData.append('comentario', comentario);
+      }
+
+      await estudianteActividadesService.entregarActividad(selectedActividad.id, formData);
+      
+      // Recargar datos
+      await cargarActividades();
+      
+      setShowEntregaModal(false);
+      setArchivoSeleccionado(null);
+      setComentario('');
+      
+      alert('¡Actividad entregada exitosamente!');
+    } catch (error) {
+      console.error('Error entregando actividad:', error);
+      alert('Error al entregar la actividad. Por favor intenta nuevamente.');
+    } finally {
+      setSubiendo(false);
+    }
+  };
+
+
+   const getEstadoColorAsistencia = (estado: string) => {
+    const colors = {
+      presente: 'bg-green-100 text-green-700',
+      ausente: 'bg-red-100 text-red-700',
+      justificado: 'bg-yellow-100 text-yellow-700',
+      tardanza: 'bg-orange-100 text-orange-700'
+    };
+    return colors[estado as keyof typeof colors] || 'bg-gray-100 text-gray-700';
+  };
+
+
+  const getEstadoIconAsistencia = (estado: string) => {
+    const icons = {
+      presente: <CheckCircle className="h-4 w-4 text-green-600" />,
+      ausente: <XCircle className="h-4 w-4 text-red-600" />,
+      justificado: <AlertCircle className="h-4 w-4 text-yellow-600" />,
+      tardanza: <Clock className="h-4 w-4 text-orange-600" />
+    };
+    return icons[estado as keyof typeof icons] || null;
+  };
+
 
   const getIconoTipoContenido = (tipo: string) => {
     switch (tipo) {
@@ -471,6 +640,126 @@ export default function CursoDetallePage() {
             </div>
           </TabsContent>
 
+
+          <TabsContent value="actividades" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ClipboardList className="h-5 w-5" />
+                  Actividades del Curso
+                </CardTitle>
+                <CardDescription>
+                  Realiza y entrega tus actividades a tiempo
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {actividades.length === 0 ? (
+                  <div className="text-center py-12">
+                    <ClipboardList className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+                    <p className="text-gray-500">No hay actividades disponibles para este curso</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {actividades.map((actividad) => {
+                      const entrega = getEstadoEntrega(actividad.id);
+                      const estaVencida = actividad.fechaLimite && new Date(actividad.fechaLimite) < new Date();
+                      
+                      return (
+                        <div key={actividad.id} className="border rounded-lg p-4 hover:shadow-md transition">
+                          <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-lg">{getIconoTipoActividad(actividad.tipo)}</span>
+                                <h4 className="font-semibold text-gray-800">{actividad.titulo}</h4>
+                                <Badge variant="outline" className="text-xs">
+                                  {actividad.tipo}
+                                </Badge>
+                                {actividad.unidad && (
+                                  <span className="text-xs text-gray-400">
+                                    Unidad {actividad.unidad.numeroUnidad}
+                                  </span>
+                                )}
+                              </div>
+                              
+                              {actividad.descripcion && (
+                                <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                                  {actividad.descripcion}
+                                </p>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-4 mt-2 text-xs text-gray-400">
+                                {actividad.fechaLimite && (
+                                  <span className={`flex items-center gap-1 ${estaVencida ? 'text-red-500' : ''}`}>
+                                    <Calendar className="h-3 w-3" />
+                                    Límite: {new Date(actividad.fechaLimite).toLocaleDateString()}
+                                    {estaVencida && ' (Vencida)'}
+                                  </span>
+                                )}
+                                {actividad.puntuacionMaxima && (
+                                  <span className="flex items-center gap-1">
+                                    ⭐ Máx: {actividad.puntuacionMaxima} pts
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Estado de entrega */}
+                              {entrega && (
+                                <div className="flex items-center gap-2 mt-2">
+                                  <span className={`text-xs px-2 py-0.5 rounded-full ${getColorEstadoEntrega(entrega.estado)}`}>
+                                    {entrega.estado.charAt(0).toUpperCase() + entrega.estado.slice(1)}
+                                  </span>
+                                  {entrega.calificacion !== undefined && entrega.calificacion !== null && (
+                                    <span className="text-xs font-medium text-green-600">
+                                      Calificación: {entrega.calificacion}/{actividad.puntuacionMaxima || 100}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedActividad(actividad);
+                                  setShowDetalleModal(true);
+                                }}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                Ver
+                              </Button>
+
+                              {(!entrega || (entrega.estado === 'atrasado' && !estaVencida)) && (
+                                <Button
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700"
+                                  onClick={() => {
+                                    setSelectedActividad(actividad);
+                                    setArchivoSeleccionado(null);
+                                    setComentario('');
+                                    setShowEntregaModal(true);
+                                  }}
+                                  disabled={estaVencida || false}
+                                >
+                                  <Upload className="h-4 w-4 mr-1" />
+                                  Entregar
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+
+
+
         
             <TabsContent value="notas" className="space-y-6">
             <Card>
@@ -657,6 +946,126 @@ export default function CursoDetallePage() {
             )}
             </TabsContent>
 
+
+             <TabsContent value="asistencia" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UserCheck className="h-5 w-5" />
+                  Mi Asistencia
+                </CardTitle>
+                <CardDescription>
+                  Registro de tu asistencia en el curso
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!asistencia ? (
+                  <div className="text-center py-12">
+                    <UserCheck className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+                    <p className="text-gray-500">No hay registros de asistencia para este curso</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {/* Resumen de Asistencia */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="p-4 bg-gray-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">Total Clases</p>
+                        <p className="text-2xl font-bold">{asistencia.totalClases}</p>
+                      </div>
+                      <div className="p-4 bg-green-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">Presente</p>
+                        <p className="text-2xl font-bold text-green-600">{asistencia.presentes}</p>
+                      </div>
+                      <div className="p-4 bg-red-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">Ausente</p>
+                        <p className="text-2xl font-bold text-red-600">{asistencia.ausentes}</p>
+                      </div>
+                      <div className="p-4 bg-purple-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">% Asistencia</p>
+                        <p className="text-2xl font-bold text-purple-600">
+                          {asistencia.porcentajeAsistencia}%
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Barra de progreso */}
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Progreso de asistencia</span>
+                        <span className="font-medium">{asistencia.porcentajeAsistencia}%</span>
+                      </div>
+                      <Progress value={asistencia.porcentajeAsistencia} className="h-2" />
+                      <div className="flex justify-between text-xs text-gray-400">
+                        <span>Mínimo requerido: 70%</span>
+                        <span>
+                          {asistencia.porcentajeAsistencia >= 70 
+                            ? '✅ Cumple con el mínimo' 
+                            : '⚠️ Por debajo del mínimo'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Detalle de estados */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="p-4 bg-yellow-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">Justificados</p>
+                        <p className="text-2xl font-bold text-yellow-600">{asistencia.justificados}</p>
+                      </div>
+                      <div className="p-4 bg-orange-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">Tardanzas</p>
+                        <p className="text-2xl font-bold text-orange-600">{asistencia.tardanzas}</p>
+                      </div>
+                      <div className="p-4 bg-blue-50 rounded-lg text-center">
+                        <p className="text-sm text-gray-500">Asistencia</p>
+                        <p className="text-2xl font-bold text-blue-600">{asistencia.presentes}</p>
+                      </div>
+                    </div>
+
+                    {/* Historial */}
+                    <div>
+                      <Button
+                        variant="outline"
+                        onClick={() => setShowHistorial(!showHistorial)}
+                        className="w-full"
+                      >
+                        {showHistorial ? 'Ocultar' : 'Ver'} Historial Completo
+                      </Button>
+                      
+                      {showHistorial && (
+                        <div className="mt-4 space-y-2 max-h-96 overflow-y-auto">
+                          {asistencia.historial.length === 0 ? (
+                            <p className="text-gray-500 text-sm text-center py-4">
+                              No hay registros en el historial
+                            </p>
+                          ) : (
+                            asistencia.historial.map((item, index) => (
+                              <div
+                                key={index}
+                                className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <span className="text-sm font-medium">
+                                    {new Date(item.fecha).toLocaleDateString()}
+                                  </span>
+                                  <span className={`text-xs px-2 py-1 rounded-full ${getEstadoColorAsistencia(item.estado)}`}>
+                                    {item.estado.charAt(0).toUpperCase() + item.estado.slice(1)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {getEstadoIconAsistencia(item.estado)}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Pestaña: ZOOM */}
           <TabsContent value="zoom" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -764,6 +1173,187 @@ export default function CursoDetallePage() {
           </TabsContent>
         </Tabs>
       </div>
+
+
+      <Dialog open={showEntregaModal} onOpenChange={setShowEntregaModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-green-600" />
+              Entregar Actividad
+            </DialogTitle>
+            <DialogDescription>
+              {selectedActividad?.titulo}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="border rounded-lg p-4 bg-gray-50">
+              <p className="text-sm text-gray-600">
+                <strong>Instrucciones:</strong>
+              </p>
+              <p className="text-sm text-gray-500 mt-1">
+                {selectedActividad?.instrucciones || 'Sube tu trabajo en formato PDF, Word o imagen.'}
+              </p>
+              {selectedActividad?.fechaLimite && (
+                <p className="text-sm text-gray-400 mt-2">
+                  📅 Fecha límite: {new Date(selectedActividad.fechaLimite).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label>Archivo *</Label>
+              <div className="mt-1">
+                <Input
+                  type="file"
+                  onChange={(e) => setArchivoSeleccionado(e.target.files?.[0] || null)}
+                  className="cursor-pointer"
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Formatos: PDF, Word, JPG, PNG, ZIP (Máx. 10MB)
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <Label>Comentario (opcional)</Label>
+              <Textarea
+                value={comentario}
+                onChange={(e) => setComentario(e.target.value)}
+                placeholder="Agrega un comentario sobre tu entrega..."
+                rows={3}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="flex gap-3">
+            <Button variant="outline" onClick={() => setShowEntregaModal(false)} disabled={subiendo}>
+              Cancelar
+            </Button>
+            <Button onClick={handleEntregarActividad} disabled={!archivoSeleccionado || subiendo}>
+              {subiendo ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Subiendo...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Entregar
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Detalle de Actividad */}
+      <Dialog open={showDetalleModal} onOpenChange={setShowDetalleModal}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-blue-600" />
+              {selectedActividad?.titulo}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-gray-500">Tipo:</span>
+                <span className="ml-2 font-medium">{selectedActividad?.tipo}</span>
+              </div>
+              <div>
+                <span className="text-gray-500">Puntuación máxima:</span>
+                <span className="ml-2 font-medium">{selectedActividad?.puntuacionMaxima || 100} pts</span>
+              </div>
+              {selectedActividad?.fechaLimite && (
+                <div>
+                  <span className="text-gray-500">Fecha límite:</span>
+                  <span className="ml-2 font-medium">
+                    {new Date(selectedActividad.fechaLimite).toLocaleDateString()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {selectedActividad?.descripcion && (
+              <div>
+                <h5 className="font-medium text-gray-700">Descripción</h5>
+                <p className="text-sm text-gray-500 mt-1">{selectedActividad.descripcion}</p>
+              </div>
+            )}
+
+            {selectedActividad?.instrucciones && (
+              <div>
+                <h5 className="font-medium text-gray-700">Instrucciones</h5>
+                <p className="text-sm text-gray-500 mt-1">{selectedActividad.instrucciones}</p>
+              </div>
+            )}
+
+            {/* Mi entrega */}
+            {(() => {
+              const miEntrega = getEstadoEntrega(selectedActividad?.id || 0);
+              if (!miEntrega) return null;
+              
+              return (
+                <div className="border-t pt-4">
+                  <h5 className="font-medium text-gray-700 mb-2">Mi Entrega</h5>
+                  <div className="bg-gray-50 rounded-lg p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">
+                        Estado: <span className={`font-medium ${miEntrega.estado === 'calificado' ? 'text-green-600' : 'text-yellow-600'}`}>
+                          {miEntrega.estado.charAt(0).toUpperCase() + miEntrega.estado.slice(1)}
+                        </span>
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        {new Date(miEntrega.fechaEntrega).toLocaleDateString()}
+                      </span>
+                    </div>
+                    
+                    {miEntrega.calificacion !== undefined && miEntrega.calificacion !== null && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-green-600">
+                          Calificación: {miEntrega.calificacion}/{selectedActividad?.puntuacionMaxima || 100}
+                        </span>
+                      </div>
+                    )}
+
+                    {miEntrega.retroalimentacion && (
+                      <div className="mt-2 p-3 bg-blue-50 rounded border border-blue-100">
+                        <p className="text-sm font-medium text-blue-700">Retroalimentación</p>
+                        <p className="text-sm text-blue-600 mt-1">{miEntrega.retroalimentacion}</p>
+                      </div>
+                    )}
+
+                    {miEntrega.archivoUrl && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => window.open(miEntrega.archivoUrl, '_blank')}
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Ver mi archivo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDetalleModal(false)}>
+              Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+
+
+
   );
 }

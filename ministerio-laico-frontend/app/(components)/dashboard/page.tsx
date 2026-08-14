@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import EstudianteSidebar from '@/app/(components)/EstudianteSidebar';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { BookOpen, GraduationCap, Clock, Award, Calendar } from 'lucide-react';
+import { BookOpen, GraduationCap, Clock, Award, Calendar, FileTextIcon, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 
 export default function DashboardPage() {
@@ -20,6 +20,13 @@ export default function DashboardPage() {
   const [proximasClases, setProximasClases] = useState<any[]>([]);
   const [progreso, setProgreso] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  console.log("🔍 Dashboard:", {
+  authLoading,
+  isAuthenticated,
+  loading,
+  user
+});
 
   useEffect(() => {
      if (authLoading) return;
@@ -63,12 +70,13 @@ export default function DashboardPage() {
     );
   }
 
+
   return (
-     <div className="min-h-screen bg-gray-50 md:pl-64">
+     <div className="min-h-screen bg-gray-50 md:pl-50">
       <EstudianteSidebar />
       {/* Header */}
       <div className="bg-gradient-to-r from-green-700 to-yellow-400 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-16 lg:px-8 py-8">
             <div className="flex items-center gap-4">
             <img 
               src="/logo.png" 
@@ -87,7 +95,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-1 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-5 py-8">
         {/* Estadísticas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <Card>
@@ -156,6 +164,8 @@ export default function DashboardPage() {
       <Link href="/estudiante/cursos">
         <Button variant="outline">+ Agregar</Button>
       </Link>
+
+      
     </div>
     
     {/* Grid para las tarjetas de cursos */}
@@ -241,7 +251,7 @@ export default function DashboardPage() {
                         />
                       ) : (
                         <span className="text-white text-xs font-semibold">
-                          {inscripcion.curso.profesores?.[0]?.profesor?.nombres?.charAt(0) || 'P'}
+                          {inscripcion.curso.profesores?.[0]?.profesor?.nombres?.charAt(0).toUpperCase() || 'P'}
                         </span>
                       )}
                     </div>
@@ -251,9 +261,19 @@ export default function DashboardPage() {
                         : 'Profesor asignado'}
                     </span>
                   </div>
+                   <Link 
+  href={`/cursos/${inscripcion.cursoId}/asistencia`}
+  className="text-xs text-purple-600 hover:text-purple-800 flex items-center gap-1"
+  onClick={(e) => e.stopPropagation()} // evita que dispare el Link padre de la card
+>
+  <UserCheck className="h-3.5 w-3.5" /> Ver mi asistencia
+</Link>
+         
                 </div>
               </CardContent>
             </Card>
+
+            
           </Link>
         ))
       )}
@@ -303,6 +323,14 @@ export default function DashboardPage() {
       ))
     )}
   </div>
+
+
+
+
+
+    
+
+
 </div>
       </div>
     </div>

@@ -168,9 +168,87 @@ export interface ApiResponse<T = any> {
 
 
 export interface NotasResponse {
-  notas: Nota[];
-  estadisticas: EstadisticasNotas;
-  resultadosCompletos?: ResultadoEvaluacion[];
+  notas: Array<{
+    id: number;
+    evaluacion: string;
+    tipo: string;
+    unidad: string;
+    puntajeObtenido: number | null;
+    puntajeMaximo: number;
+    porcentaje: number | null;
+    aprobado: boolean | null;
+    estado: 'calificado' | 'pendiente' | 'no_realizado';
+    fecha: string | null;
+  }>;
+  estadisticas: {
+    totalEvaluaciones: number;
+    evaluacionesRealizadas: number;
+    promedio: number;
+    puntajeMaximo: number;
+    puntajeMinimo: number;
+    aprobadas: number;
+    tasaAprobacion: number;
+  };
+  resultadosCompletos?: Array<{
+    id: number;
+    evaluacion: {
+      titulo: string;
+      puntuacionMaxima: number;
+    };
+    intentoNumero: number;
+    puntuacionObtenida: number;
+    porcentaje: number;
+    calificado: boolean;
+    retroalimentacionProfesor?: string;
+  }>;
+}
+
+export interface Actividad {
+  id: number;
+  titulo: string;
+  descripcion?: string;
+  tipo: 'tarea' | 'cuestionario' | 'foro' | 'proyecto';
+  fechaLimite?: string;
+  puntuacionMaxima?: number;
+  instrucciones?: string;
+  unidadId: number;
+  unidad?: {
+    titulo: string;
+    numeroUnidad: number;
+  };
+}
+
+
+
+export interface Entrega {
+  id: number;
+  actividadId: number;
+  fechaEntrega: string;
+  estado: 'entregado' | 'calificado' | 'atrasado';
+  calificacion?: number;
+  retroalimentacion?: string;
+  archivoUrl?: string;
+  actividad: {
+    titulo: string;
+    tipo: string;
+    puntuacionMaxima?: number;
+  };
+}
+
+
+export interface AsistenciaEstudiante {
+  cursoId: number;
+  cursoNombre: string;
+  totalClases: number;
+  presentes: number;
+  ausentes: number;
+  justificados: number;
+  tardanzas: number;
+  porcentajeAsistencia: number;
+  historial: Array<{
+    fecha: string;
+    estado: 'presente' | 'ausente' | 'justificado' | 'tardanza';
+  }>;
 }
 
 export interface ResultadoEvaluacion {

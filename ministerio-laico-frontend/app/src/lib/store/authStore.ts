@@ -94,14 +94,19 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
-      storage: createJSONStorage(() => localStorage),
-      // ⬅️ IMPORTANTE: No persistir isLoading
-      partialize: (state) => ({
-        user: state.user,
-        token: state.token,
-        isAuthenticated: state.isAuthenticated,
+    storage: createJSONStorage(() => localStorage),
+
+    partialize: (state) => ({
+      user: state.user,
+      token: state.token,
+      isAuthenticated: state.isAuthenticated,
         // isLoading NO se persiste
-      })
+      }),
+
+
+    onRehydrateStorage: () => (state) => {
+      state?.setLoading(false);
+    },
     }
   )
 );

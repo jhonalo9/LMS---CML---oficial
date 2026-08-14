@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { 
   BookOpen, Users, FileText, Calendar, Upload, Clock, AlertCircle,
   Video, Edit, Trash2, Eye, Plus, X, Loader2, BarChart3, 
@@ -200,6 +201,8 @@ export default function ProfesorDashboard() {
     { key: 'overview', label: 'Resumen', icon: LayoutDashboard },
     { key: 'cursos', label: 'Mis Cursos', icon: BookOpen },
     { key: 'evaluaciones', label: 'Evaluaciones', icon: FileText },
+    { key: 'actividades', label: 'Actividades', icon: FileTextIcon },  // <-- Nuevo
+    { key: 'asistencia', label: 'Asistencia', icon: UserCheck },   
     { key: 'clases-zoom', label: 'Clases Zoom', icon: Video },
   ];
 
@@ -447,6 +450,17 @@ export default function ProfesorDashboard() {
           <TabsContent value="clases-zoom">
             <ClasesZoomTab showMessage={showMessage} />
           </TabsContent>
+
+
+
+
+          <TabsContent value="actividades">
+            <ActividadesTab showMessage={showMessage} />
+          </TabsContent>
+
+          <TabsContent value="asistencia">
+            <AsistenciaTab showMessage={showMessage} />
+          </TabsContent>
         </Tabs>
       </div>
     </div>
@@ -454,6 +468,1059 @@ export default function ProfesorDashboard() {
     
   );
   
+}
+
+
+// ==================== TAB: ACTIVIDADES ====================
+function ActividadesTab({ showMessage }: { showMessage: (type: any, text: string) => void }) {
+  const [cursos, setCursos] = useState<Curso[]>([]);
+  const [selectedCurso, setSelectedCurso] = useState<number | null>(null);
+  const [selectedUnidad, setSelectedUnidad] = useState<number | null>(null);
+  const [unidades, setUnidades] = useState<Unidad[]>([]);
+  const [actividades, setActividades] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEntregasModal, setShowEntregasModal] = useState(false);
+  const [selectedActividad, setSelectedActividad] = useState<any>(null);
+  const [entregas, setEntregas] = useState<any[]>([]);
+
+  useEffect(() => {
+    cargarCursos();
+  }, []);
+
+  useEffect(() => {
+    if (selectedCurso) {
+      cargarUnidades(selectedCurso);
+    }
+  }, [selectedCurso]);
+
+  useEffect(() => {
+    if (selectedUnidad) {
+      cargarActividades(selectedUnidad);
+    }
+  }, [selectedUnidad]);
+
+  const cargarCursos = async () => {
+    try {
+      setLoading(true);
+      const response = await profesorAPI.cursos.obtenerMisCursosProfesor();
+      const cursosData = response?.data || response?.data?.data || [];
+      setCursos(Array.isArray(cursosData) ? cursosData : []);
+    } catch (error) {
+      console.error('Error cargando cursos:', error);
+      showMessage('error', 'Error al cargar cursos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cargarUnidades = async (cursoId: number) => {
+    try {
+      setLoading(true);
+      const response = await profesorAPI.cursos.obtenerUnidadesCurso(cursoId);
+      const unidadesData = response?.data || [];
+      setUnidades(Array.isArray(unidadesData) ? unidadesData : []);
+    } catch (error) {
+      console.error('Error cargando unidades:', error);
+      showMessage('error', 'Error al cargar unidades');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cargarActividades = async (unidadId: number) => {
+    try {
+      setLoading(true);
+      const response = await profesorAPI.actividades.listarActividadesUnidad(unidadId);
+      const actividadesData = response?.data || [];
+      setActividades(Array.isArray(actividadesData) ? actividadesData : []);
+    } catch (error) {
+      console.error('Error cargando actividades:', error);
+      setActividades([]);
+      showMessage('error', 'Error al cargar actividades');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verEntregas = async (actividadId: number) => {
+    try {
+      setLoading(true);
+      const response = await profesorAPI.actividades.listarEntregasActividad(actividadId);
+      const entregasData = response?.data || [];
+      setEntregas(Array.isArray(entregasData) ? entregasData : []);
+      setShowEntregasModal(true);
+    } catch (error) {
+      console.error('Error cargando entregas:', error);
+      showMessage('error', 'Error al cargar entregas');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEliminarActividad = async (id: number) => {
+    if (!confirm('¿Estás seguro de eliminar esta actividad?')) return;
+    try {
+      await profesorAPI.actividades.eliminarActividad(id);
+      showMessage('success', 'Actividad eliminada');
+      if (selectedUnidad) cargarActividades(selectedUnidad);
+    } catch (error) {
+      console.error('Error eliminando actividad:', error);
+      showMessage('error', 'Error al eliminar actividad');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap justify-between items-center gap-4">
+        <h2 className="text-xl font-semibold">Gestión de Actividades</h2>
+        <Button 
+          onClick={() => setShowCreateModal(true)}
+          disabled={!selectedUnidad}
+          className="gap-2"
+        >
+          <Plus className="h-4 w-4" />
+          Nueva Actividad
+        </Button>
+      </div>
+
+      {/* Selectores de Curso y Unidad */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <Label>Curso</Label>
+          <Select
+            value={selectedCurso?.toString() || ''}
+            onValueChange={(value) => setSelectedCurso(parseInt(value))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Seleccionar curso" />
+            </SelectTrigger>
+            <SelectContent>
+              {cursos.map((curso) => (
+                <SelectItem key={curso.id} value={curso.id.toString()}>
+                  {curso.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Unidad</Label>
+          <Select
+            value={selectedUnidad?.toString() || ''}
+            onValueChange={(value) => setSelectedUnidad(parseInt(value))}
+            disabled={!selectedCurso}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={selectedCurso ? "Seleccionar unidad" : "Primero selecciona un curso"} />
+            </SelectTrigger>
+            <SelectContent>
+              {unidades.map((unidad) => (
+                <SelectItem key={unidad.id} value={unidad.id.toString()}>
+                  {unidad.titulo}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {loading ? (
+        <LoadingSpinner />
+      ) : actividades.length === 0 ? (
+        <EmptyState icon={FileTextIcon} message="No hay actividades en esta unidad" />
+      ) : (
+        <div className="space-y-3">
+          {actividades.map((actividad) => (
+            <Card key={actividad.id} className="hover:shadow-md transition">
+              <CardContent className="p-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-semibold text-gray-800">{actividad.titulo}</h4>
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${
+                        actividad.tipo === 'tarea' ? 'bg-blue-100 text-blue-700' :
+                        actividad.tipo === 'cuestionario' ? 'bg-purple-100 text-purple-700' :
+                        actividad.tipo === 'foro' ? 'bg-green-100 text-green-700' :
+                        'bg-orange-100 text-orange-700'
+                      }`}>
+                        {actividad.tipo}
+                      </span>
+                    </div>
+                    {actividad.descripcion && (
+                      <p className="text-sm text-gray-500 mt-1 line-clamp-2">{actividad.descripcion}</p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-4 mt-2 text-xs text-gray-400">
+                      {actividad.fechaLimite && (
+                        <span>📅 {new Date(actividad.fechaLimite).toLocaleDateString()}</span>
+                      )}
+                      {actividad.puntuacionMaxima && (
+                        <span>⭐ Máx: {actividad.puntuacionMaxima} pts</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => verEntregas(actividad.id)}
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      Entregas
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => {/* Editar */}}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      className="text-red-600 hover:text-red-700"
+                      onClick={() => handleEliminarActividad(actividad.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Modal Crear Actividad */}
+      {showCreateModal && (
+        <CreateActividadModal
+          unidadId={selectedUnidad!}
+          onClose={() => {
+            setShowCreateModal(false);
+            if (selectedUnidad) cargarActividades(selectedUnidad);
+          }}
+          showMessage={showMessage}
+        />
+      )}
+
+      {/* Modal Ver Entregas */}
+      {showEntregasModal && (
+        <EntregasModal
+          entregas={entregas}
+          onClose={() => setShowEntregasModal(false)}
+          showMessage={showMessage}
+          onRefresh={() => {
+            if (selectedActividad) verEntregas(selectedActividad.id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+
+
+
+// ==================== TAB: ASISTENCIA ====================
+function AsistenciaTab({ showMessage }: { showMessage: (type: any, text: string) => void }) {
+  const [cursos, setCursos] = useState<Curso[]>([]);
+  const [selectedCurso, setSelectedCurso] = useState<number | null>(null);
+
+
+
+
+  const getFechaLocalHoy = (): string => {
+  const hoy = new Date();
+  const year = hoy.getFullYear();
+  const month = String(hoy.getMonth() + 1).padStart(2, '0');
+  const day = String(hoy.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+  const [selectedDate, setSelectedDate] = useState<string>(getFechaLocalHoy());
+  const [asistenciaData, setAsistenciaData] = useState<any[]>([]);
+   const [estudiantesCurso, setEstudiantesCurso] = useState<any[]>([]); 
+  const [estudiantes, setEstudiantes] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [resumen, setResumen] = useState<any>(null);
+  const [fechasDisponibles, setFechasDisponibles] = useState<string[]>([]);
+
+  const [marcandoTodos, setMarcandoTodos] = useState(false);
+
+  useEffect(() => {
+    cargarCursos();
+  }, []);
+
+  useEffect(() => {
+    if (selectedCurso) {
+      cargarEstudiantes(selectedCurso);
+      cargarAsistencia(selectedCurso, selectedDate);
+      cargarResumen(selectedCurso);
+      cargarFechas(selectedCurso);
+    }
+  }, [selectedCurso, selectedDate]);
+
+  const cargarCursos = async () => {
+    try {
+      setLoading(true);
+      const response = await profesorAPI.cursos.obtenerMisCursosProfesor();
+      const cursosData = response?.data || response?.data?.data || [];
+      setCursos(Array.isArray(cursosData) ? cursosData : []);
+    } catch (error) {
+      console.error('Error cargando cursos:', error);
+      showMessage('error', 'Error al cargar cursos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const normalizarFecha = (fecha: string): string => {
+  const [year, month, day] = fecha.split('-').map(Number);
+  const fechaUTC = new Date(Date.UTC(year, month - 1, day));
+  return fechaUTC.toISOString().split('T')[0];
+};
+
+
+  const cargarEstudiantes = async (cursoId: number) => {
+    try {
+      const response = await profesorAPI.cursos.obtenerEstudiantesCurso(cursoId);
+      const data = response?.data || [];
+      
+      console.log('📦 Datos recibidos del backend:', data);
+      
+      const estudiantesMapeados = Array.isArray(data) ? data.map((inscripcion: any) => {
+        console.log('🔍 Inscripción:', inscripcion);
+        console.log('🔍 Usuario:', inscripcion.usuario);
+        
+        return {
+          id: inscripcion.usuario?.id || inscripcion.usuarioId,
+          inscripcionCursoId: Number(inscripcion.id), // 🔹 Asegurar que sea número
+          nombres: inscripcion.usuario?.nombres || 'Sin nombre',
+          apellidos: inscripcion.usuario?.apellidos || 'Sin apellido',
+          email: inscripcion.usuario?.email || 'Sin email',
+          dni: inscripcion.usuario?.dni,
+          fotoPerfil: inscripcion.usuario?.fotoPerfil
+        };
+      }) : [];
+      
+      console.log('✅ Estudiantes mapeados:', estudiantesMapeados);
+      setEstudiantesCurso(estudiantesMapeados);
+    } catch (error) {
+      console.error('Error cargando estudiantes:', error);
+      setEstudiantesCurso([]);
+      showMessage('error', 'Error al cargar estudiantes del curso');
+    }
+  };
+
+  const cargarAsistencia = async (cursoId: number, fecha: string) => {
+  try {
+    setLoading(true);
+    // 🔹 Usar la fecha normalizada para consultar
+    const fechaNormalizada = normalizarFecha(fecha);
+    console.log('📅 Consultando asistencia para fecha:', fechaNormalizada);
+    
+    const response = await profesorAPI.asistencia.listarAsistenciaPorFecha(cursoId, fechaNormalizada);
+    const data = response?.data || [];
+    setAsistenciaData(Array.isArray(data) ? data : []);
+    console.log('✅ Asistencia cargada:', data);
+  } catch (error) {
+    console.error('Error cargando asistencia:', error);
+    setAsistenciaData([]);
+  } finally {
+    setLoading(false);
+  }
+};
+
+
+ 
+
+  const cargarResumen = async (cursoId: number) => {
+    try {
+      const response = await profesorAPI.asistencia.obtenerResumenAsistenciaCurso(cursoId);
+      setResumen(response?.data || null);
+    } catch (error) {
+      console.error('Error cargando resumen:', error);
+      setResumen(null);
+    }
+  };
+
+ const cargarFechas = async (cursoId: number) => {
+  try {
+    const response = await profesorAPI.asistencia.listarFechasConAsistencia(cursoId);
+    const fechas = response?.data || [];
+    setFechasDisponibles(Array.isArray(fechas) ? fechas : []); // <-- ya son las fechas
+  } catch (error) {
+    console.error('Error cargando fechas:', error);
+    setFechasDisponibles([]);
+  }
+};
+
+  const handleRegistrarAsistencia = async (inscripcionCursoId: number, estado: string) => {
+  if (!selectedCurso) return;
+  const id = Number(inscripcionCursoId);
+  if (isNaN(id) || id <= 0) return;
+
+  const fechaNormalizada = normalizarFecha(selectedDate);
+
+  try {
+    const response = await profesorAPI.asistencia.registrarAsistencia({
+      cursoId: selectedCurso,
+      inscripcionCursoId: id,
+      fecha: fechaNormalizada,
+      estado: estado as any
+    });
+
+    // Actualiza solo ese registro en el estado local, sin refetch
+    setAsistenciaData(prev => {
+      const otros = prev.filter(a => a.inscripcionCursoId !== id);
+      return [...otros, { ...response.data, inscripcionCursoId: id, estado }];
+    });
+
+    showMessage('success', `✅ Asistencia registrada como "${estado}"`);
+    cargarResumen(selectedCurso); // este si puede quedarse como refetch, es aparte
+  } catch (error: any) {
+    const mensaje = error?.response?.data?.message || 'Error al registrar asistencia';
+    showMessage('error', mensaje);
+  }
+};
+
+
+  const handleRegistrarLote = async (asistencias: any[]) => {
+    if (!selectedCurso) return;
+    
+    try {
+      await profesorAPI.asistencia.registrarAsistenciaLote({
+        cursoId: selectedCurso,
+        fecha: selectedDate,
+        asistencias
+      });
+      showMessage('success', 'Asistencias registradas en lote');
+      cargarAsistencia(selectedCurso, selectedDate);
+    } catch (error) {
+      console.error('Error registrando asistencias:', error);
+      showMessage('error', 'Error al registrar asistencias');
+    }
+  };
+
+
+
+
+const marcarTodosPresentes = async () => {
+    if (!selectedCurso) {
+      showMessage('warning', 'Selecciona un curso primero');
+      return;
+    }
+
+    if (estudiantesCurso.length === 0) {
+      showMessage('warning', 'No hay estudiantes para marcar');
+      return;
+    }
+
+    const confirmar = confirm(
+      `⚠️ ¿Estás seguro de marcar a TODOS los estudiantes (${estudiantesCurso.length}) como PRESENTES para el día ${new Date(selectedDate).toLocaleDateString()}?`
+    );
+    
+    if (!confirmar) return;
+
+    try {
+      setMarcandoTodos(true);
+      
+      // 🔹 Construir el array de asistencias con IDs válidos
+      const asistencias = estudiantesCurso.reduce((acc: Array<{
+  inscripcionCursoId: number;
+  estado: 'presente' | 'ausente' | 'justificado' | 'tardanza';
+  observaciones?: string;
+}>, est: any) => {
+  const id = Number(est.inscripcionCursoId);
+  if (!isNaN(id) && id > 0) {
+    acc.push({
+      inscripcionCursoId: id,
+      estado: 'presente'
+    });
+  }
+  return acc;
+}, []);
+      if (asistencias.length === 0) {
+        showMessage('error', 'No hay estudiantes válidos para marcar');
+        return;
+      }
+
+      console.log('📝 Marcando todos como presentes:', asistencias);
+
+      await profesorAPI.asistencia.registrarAsistenciaLote({
+        cursoId: selectedCurso,
+        fecha: selectedDate,
+        asistencias
+      });
+      
+      showMessage('success', `✅ ${asistencias.length} estudiantes marcados como presentes`);
+      
+      // Recargar datos
+      await cargarAsistencia(selectedCurso, selectedDate);
+      await cargarResumen(selectedCurso);
+    } catch (error: any) {
+      console.error('❌ Error marcando todos:', error);
+      const mensaje = error?.response?.data?.message || 'Error al marcar todos los estudiantes';
+      showMessage('error', mensaje);
+    } finally {
+      setMarcandoTodos(false);
+    }
+  };
+
+
+  const getEstadoColor = (estado: string) => {
+    const colors = {
+      presente: 'bg-green-100 text-green-700',
+      ausente: 'bg-red-100 text-red-700',
+      justificado: 'bg-yellow-100 text-yellow-700',
+      tardanza: 'bg-orange-100 text-orange-700'
+    };
+    return colors[estado as keyof typeof colors] || 'bg-gray-100 text-gray-700';
+  };
+
+
+  const getEstudiantesConAsistencia = () => {
+    return estudiantesCurso.map(estudiante => {
+      const registro = asistenciaData.find(a => a.usuarioId === estudiante.id);
+      return {
+        ...estudiante,
+        estado: registro?.estado || 'sin_registro',
+        asistenciaId: registro?.id || null,
+        observaciones: registro?.observaciones || ''
+      };
+    });
+  };
+  
+  
+
+const estudiantesConEstado = estudiantesCurso.map((estudiante: any) => {
+    const registro = asistenciaData.find((a: any) => a.inscripcionCursoId === estudiante.inscripcionCursoId);
+    return {
+      ...estudiante,
+      estado: registro?.estado || 'sin_registro',
+      asistenciaId: registro?.id || null,
+      observaciones: registro?.observaciones || ''
+    };
+  });
+
+   
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap justify-between items-center gap-4">
+        <h2 className="text-xl font-semibold">Gestión de Asistencia</h2>
+        {selectedCurso && estudiantesCurso.length > 0 && (
+          <Button 
+            onClick={marcarTodosPresentes}
+            disabled={marcandoTodos}
+            className="gap-2 bg-green-600 hover:bg-green-700"
+          >
+            {marcandoTodos ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle className="h-4 w-4" />
+            )}
+            Marcar Todos Presentes ({estudiantesCurso.length})
+          </Button>
+        )}
+      </div>
+
+      {/* Filtros */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <Label>Curso</Label>
+          <Select
+            value={selectedCurso?.toString() || ''}
+            onValueChange={(value) => setSelectedCurso(parseInt(value))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Seleccionar curso" />
+            </SelectTrigger>
+            <SelectContent>
+              {cursos.map((curso) => (
+                <SelectItem key={curso.id} value={curso.id.toString()}>
+                  {curso.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Fecha</Label>
+          <Input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+          />
+        </div>
+        <div>
+          <Label>Fechas con registro</Label>
+          <Select
+            value=""
+            onValueChange={(value) => {
+              if (value) setSelectedDate(value);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Seleccionar fecha registrada" />
+            </SelectTrigger>
+            <SelectContent>
+              {fechasDisponibles.map((fecha) => (
+                <SelectItem key={fecha} value={fecha}>
+                  {new Date(fecha).toLocaleDateString()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Debug: Mostrar cantidad de estudiantes cargados */}
+      <div className="text-sm text-gray-500">
+        Estudiantes cargados: {estudiantesCurso.length} | Registros de asistencia: {asistenciaData.length}
+      </div>
+
+      {/* Resumen */}
+      {resumen && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+              <div>
+                <p className="text-sm text-gray-500">Total Clases</p>
+                <p className="text-xl font-bold">{resumen.totalClases || 0}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Presentes</p>
+                <p className="text-xl font-bold text-green-600">{resumen.presentes || 0}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Ausentes</p>
+                <p className="text-xl font-bold text-red-600">{resumen.ausentes || 0}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Justificados</p>
+                <p className="text-xl font-bold text-yellow-600">{resumen.justificados || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tabla de Asistencia */}
+      {loading ? (
+        <LoadingSpinner />
+      ) : !selectedCurso ? (
+        <EmptyState icon={UserCheck} message="Selecciona un curso para ver la asistencia" />
+      ) : estudiantesConEstado.length === 0 ? (
+        <EmptyState icon={UserCheck} message="No hay estudiantes inscritos en este curso" />
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">#</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estudiante</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estado</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {estudiantesConEstado.map((item: any, index: number) => (
+                    <tr key={item.id||index} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {index + 1}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">
+                          {item.nombres} {item.apellidos}
+                        </div>
+                        
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {item.estado === 'sin_registro' ? (
+                          <span className="text-xs text-gray-400">Sin registro</span>
+                        ) : (
+                          <span className={`px-2 py-1 text-xs rounded-full ${getEstadoColor(item.estado)}`}>
+                            {item.estado.charAt(0).toUpperCase() + item.estado.slice(1)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex flex-wrap gap-1">
+                          {['presente', 'ausente', 'justificado', 'tardanza'].map((estado) => (
+                            <Button
+                              key={estado||index}
+                              size="sm"
+                              variant={item.estado === estado ? 'default' : 'outline'}
+                              className={`text-xs h-7 px-2 ${
+                                item.estado === estado 
+                                  ? 'bg-blue-600 hover:bg-blue-700' 
+                                  : 'opacity-60 hover:opacity-100'
+                              }`}
+                              onClick={() => handleRegistrarAsistencia(item.inscripcionCursoId, estado)}
+                            >
+                              {estado === 'presente' ? '✅' : 
+                               estado === 'ausente' ? '❌' :
+                               estado === 'justificado' ? '📋' : '⏰'}
+                              {estado.charAt(0).toUpperCase() + estado.slice(1)}
+                            </Button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            
+            {/* Pie de tabla con estadísticas */}
+            <div className="p-4 border-t border-gray-200 bg-gray-50">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="text-gray-600">
+                  Total: {estudiantesConEstado.length} estudiantes
+                </span>
+                <div className="flex flex-wrap gap-4">
+                  <span className="text-green-600">
+                    ✅ Presentes: {estudiantesConEstado.filter((e: any) => e.estado === 'presente').length}
+                  </span>
+                  <span className="text-red-600">
+                    ❌ Ausentes: {estudiantesConEstado.filter((e: any) => e.estado === 'ausente').length}
+                  </span>
+                  <span className="text-yellow-600">
+                    📋 Justificados: {estudiantesConEstado.filter((e: any) => e.estado === 'justificado').length}
+                  </span>
+                  <span className="text-orange-600">
+                    ⏰ Tardanzas: {estudiantesConEstado.filter((e: any) => e.estado === 'tardanza').length}
+                  </span>
+                  <span className="text-gray-400">
+                    ⚪ Sin registro: {estudiantesConEstado.filter((e: any) => e.estado === 'sin_registro').length}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+
+
+// ==================== MODAL: CREAR ACTIVIDAD ====================
+function CreateActividadModal({ 
+  unidadId, 
+  onClose, 
+  showMessage 
+}: { 
+  unidadId: number;
+  onClose: () => void;
+  showMessage: (type: any, text: string) => void;
+}) {
+  const [formData, setFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    tipo: 'tarea' as 'tarea' | 'cuestionario' | 'foro' | 'proyecto',
+    fechaLimite: '',
+    puntuacionMaxima: '',
+    instrucciones: ''
+  });
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!formData.titulo || !formData.tipo) {
+      showMessage('warning', 'Por favor completa los campos requeridos');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      await profesorAPI.actividades.crearActividad({
+        ...formData,
+        unidadId,
+        puntuacionMaxima: formData.puntuacionMaxima ? parseFloat(formData.puntuacionMaxima) : undefined
+      });
+      showMessage('success', 'Actividad creada exitosamente');
+      onClose();
+    } catch (error) {
+      console.error('Error creando actividad:', error);
+      showMessage('error', 'Error al crear actividad');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileTextIcon className="h-5 w-5 text-blue-600" />
+            Crear Nueva Actividad
+          </DialogTitle>
+          <DialogDescription>
+            Crea una nueva actividad para los estudiantes
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          <div>
+            <Label>Título *</Label>
+            <Input
+              value={formData.titulo}
+              onChange={(e) => setFormData({...formData, titulo: e.target.value})}
+              placeholder="Ej: Investigación sobre..."
+            />
+          </div>
+
+          <div>
+            <Label>Tipo *</Label>
+            <Select
+              value={formData.tipo}
+              onValueChange={(value: any) => setFormData({...formData, tipo: value})}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tarea">Tarea</SelectItem>
+                <SelectItem value="cuestionario">Cuestionario</SelectItem>
+                <SelectItem value="foro">Foro</SelectItem>
+                <SelectItem value="proyecto">Proyecto</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Descripción</Label>
+            <Textarea
+              value={formData.descripcion}
+              onChange={(e) => setFormData({...formData, descripcion: e.target.value})}
+              placeholder="Descripción de la actividad"
+              rows={3}
+            />
+          </div>
+
+          <div>
+            <Label>Instrucciones</Label>
+            <Textarea
+              value={formData.instrucciones}
+              onChange={(e) => setFormData({...formData, instrucciones: e.target.value})}
+              placeholder="Instrucciones detalladas..."
+              rows={3}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Fecha Límite</Label>
+              <Input
+                type="datetime-local"
+                value={formData.fechaLimite}
+                onChange={(e) => setFormData({...formData, fechaLimite: e.target.value})}
+              />
+            </div>
+            <div>
+              <Label>Puntuación Máxima</Label>
+              <Input
+                type="number"
+                value={formData.puntuacionMaxima}
+                onChange={(e) => setFormData({...formData, puntuacionMaxima: e.target.value})}
+                placeholder="20"
+                min={0}
+                step={0.5}
+              />
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="flex gap-3">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button onClick={handleSubmit} disabled={saving}>
+            {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+            Crear Actividad
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ==================== MODAL: ENTREGAS ====================
+function EntregasModal({ 
+  entregas, 
+  onClose, 
+  showMessage,
+  onRefresh
+}: { 
+  entregas: any[];
+  onClose: () => void;
+  showMessage: (type: any, text: string) => void;
+  onRefresh: () => void;
+}) {
+  const [selectedEntrega, setSelectedEntrega] = useState<any>(null);
+  const [showCalificarModal, setShowCalificarModal] = useState(false);
+
+  const handleCalificar = async (entregaId: number, data: { calificacion: number; retroalimentacion?: string }) => {
+    try {
+      await profesorAPI.actividades.calificarEntrega(entregaId, data);
+      showMessage('success', 'Entrega calificada exitosamente');
+      setShowCalificarModal(false);
+      onRefresh();
+    } catch (error) {
+      console.error('Error calificando entrega:', error);
+      showMessage('error', 'Error al calificar entrega');
+    }
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Entregas de Actividad</DialogTitle>
+          <DialogDescription>
+            Lista de entregas realizadas por los estudiantes
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estudiante</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estado</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Calificación</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {entregas.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                    No hay entregas para esta actividad
+                  </td>
+                </tr>
+              ) : (
+                entregas.map((entrega) => (
+                  <tr key={entrega.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="text-sm font-medium text-gray-900">
+                        {entrega.usuario?.nombres} {entrega.usuario?.apellidos}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {new Date(entrega.fechaEntrega).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className={`px-2 py-1 text-xs rounded-full ${
+                        entrega.estado === 'entregado' ? 'bg-green-100 text-green-700' :
+                        entrega.estado === 'calificado' ? 'bg-blue-100 text-blue-700' :
+                        'bg-yellow-100 text-yellow-700'
+                      }`}>
+                        {entrega.estado}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {entrega.calificacion !== null && entrega.calificacion !== undefined 
+                        ? `${entrega.calificacion} pts` 
+                        : 'Sin calificar'}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex gap-2">
+                        {entrega.archivoUrl && (
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => window.open(entrega.archivoUrl, '_blank')}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {entrega.estado !== 'calificado' && (
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedEntrega(entrega);
+                              setShowCalificarModal(true);
+                            }}
+                          >
+                            Calificar
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cerrar</Button>
+        </DialogFooter>
+      </DialogContent>
+
+      {/* Modal de Calificación */}
+      {showCalificarModal && selectedEntrega && (
+        <Dialog open={true} onOpenChange={() => setShowCalificarModal(false)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Calificar Entrega</DialogTitle>
+              <DialogDescription>
+                {selectedEntrega.usuario?.nombres} {selectedEntrega.usuario?.apellidos}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4">
+              <div>
+                <Label>Calificación *</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  placeholder="0"
+                  id="calificacion-input"
+                />
+              </div>
+              <div>
+                <Label>Retroalimentación</Label>
+                <Textarea
+                  placeholder="Comentarios para el estudiante..."
+                  rows={4}
+                  id="retroalimentacion-input"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="flex gap-3">
+              <Button variant="outline" onClick={() => setShowCalificarModal(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={() => {
+                const calificacionInput = document.getElementById('calificacion-input') as HTMLInputElement;
+                const retroInput = document.getElementById('retroalimentacion-input') as HTMLTextAreaElement;
+                
+                handleCalificar(selectedEntrega.id, {
+                  calificacion: parseFloat(calificacionInput?.value || '0'),
+                  retroalimentacion: retroInput?.value || ''
+                });
+              }}>
+                Guardar Calificación
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </Dialog>
+  );
 }
 
 
