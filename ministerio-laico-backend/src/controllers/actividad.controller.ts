@@ -7,7 +7,10 @@ import {
   entregarActividadSchema,
   calificarEntregaSchema,
 } from '../validators/actividad.validator';
-import { uploadToCloudinary } from '../config/cloudinary';
+
+
+import driveStorage from '../config/googleDriveConfig';
+
 
 // ============================================================
 // ADMIN / PROFESOR — Gestión de actividades
@@ -217,12 +220,15 @@ export const entregarActividad = async (req: Request, res: Response) => {
     }
 
     let archivoUrl: string | undefined;
+    let driveFileId: string | undefined;
+
     if (req.file) {
       try {
-        const resultado = await uploadToCloudinary(req.file, 'ministerio-laico/entregas');
-        archivoUrl = resultado.url;
+        const resultadoUpload = await driveStorage.uploadContenido(req.file.path, 'otro');
+        archivoUrl = resultadoUpload.webViewLink;
+        driveFileId = resultadoUpload.id;
       } catch (uploadError) {
-        console.error('❌ Error subiendo archivo de entrega:', uploadError);
+        console.error('❌ Error subiendo archivo de entrega a Drive:', uploadError);
         return sendError(res, 'Error al subir el archivo de la entrega', 500);
       }
     }

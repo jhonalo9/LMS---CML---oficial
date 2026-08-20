@@ -9,6 +9,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+
+import FullScreenLoading from '../../FullScreenLoading';
+
 import { 
   AlertCircle, 
   ShoppingCart,
@@ -327,10 +330,7 @@ export default function CursosPage() {
             )}
 
             {loadingCursos ? (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mb-4"></div>
-                <p className="text-gray-600">Cargando cursos disponibles...</p>
-              </div>
+              <FullScreenLoading text='Cargando Cursos Disponobles....'/>
             ) : cursos.length === 0 ? (
               <div className="text-center py-12">
                 <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">

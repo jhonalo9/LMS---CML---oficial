@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { UserCheck, AlertTriangle, ArrowLeft, Router } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
+import EstudianteSidebar from '@/app/(components)/EstudianteSidebar';
 
 export default function MiAsistenciaPage() {
   const { cursoId } = useParams();
@@ -43,7 +44,13 @@ export default function MiAsistenciaPage() {
   const { resumen, registros } = data;
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto py-8 px-4">
+    <div className="min-h-screen bg-gray-50 md:pl-50">
+       <EstudianteSidebar/>
+    
+    <div className="space-y-6 max-w-6xl mx-auto py-16 px-4">
+
+       
+
       <Button 
         variant="ghost" 
         size="sm" 
@@ -140,6 +147,7 @@ export default function MiAsistenciaPage() {
           </div>
         </CardContent>
       </Card>
+    </div>
     </div>
   );
 }

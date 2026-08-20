@@ -173,9 +173,16 @@ export default function MisPagosPage() {
               Historial completo de tus pagos de matrícula y cursos
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={cargarHistorial}>
-            <RefreshCcw className="h-4 w-4 mr-2" />
-            Actualizar
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={cargarHistorial}
+            disabled={loading}
+          >
+            <RefreshCcw
+              className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`}
+            />
+            {loading ? 'Actualizando...' : 'Actualizar'}
           </Button>
         </div>
 

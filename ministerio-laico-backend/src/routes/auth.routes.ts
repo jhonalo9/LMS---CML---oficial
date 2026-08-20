@@ -3,13 +3,15 @@ import * as authController from '../controllers/auth.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { asyncHandler } from '../middleware/error.middleware';
 
+import {loginLimiter,registerLimiter,passwordLimiter} from "../middleware/rateLimit";
+
 const router = Router();
 
 // Rutas públicas
-router.post('/registro', asyncHandler(authController.registro));
-router.post('/login', asyncHandler(authController.login));
+router.post('/registro', asyncHandler(authController.registro),registerLimiter);
+router.post('/login', asyncHandler(authController.login),loginLimiter);
 router.get('/verificar/:token', asyncHandler(authController.verificarEmail));
-router.post('/solicitar-recuperacion', asyncHandler(authController.solicitarRecuperacion));
+router.post('/solicitar-recuperacion', asyncHandler(authController.solicitarRecuperacion),passwordLimiter);
 router.post('/restablecer-password/:token', asyncHandler(authController.restablecerPassword));
 
 // Rutas protegidas

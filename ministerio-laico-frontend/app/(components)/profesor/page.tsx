@@ -835,14 +835,28 @@ function AsistenciaTab({ showMessage }: { showMessage: (type: any, text: string)
  
 
   const cargarResumen = async (cursoId: number) => {
-    try {
-      const response = await profesorAPI.asistencia.obtenerResumenAsistenciaCurso(cursoId);
-      setResumen(response?.data || null);
-    } catch (error) {
-      console.error('Error cargando resumen:', error);
+  try {
+    const response = await profesorAPI.asistencia.obtenerResumenAsistenciaCurso(cursoId);
+    const data = response?.data || [];
+    
+    if (Array.isArray(data) && data.length > 0) {
+      const agregado = data.reduce((acc, est) => {
+        acc.presentes += est.presentes || 0;
+        acc.ausentes += est.ausencias || 0;
+        acc.justificados += est.justificados || 0; // revisa el nombre exacto del campo
+        acc.totalClases = Math.max(acc.totalClases, est.totalSesiones || 0);
+        return acc;
+      }, { totalClases: 0, presentes: 0, ausentes: 0, justificados: 0 });
+      
+      setResumen(agregado);
+    } else {
       setResumen(null);
     }
-  };
+  } catch (error) {
+    console.error('Error cargando resumen:', error);
+    setResumen(null);
+  }
+};
 
  const cargarFechas = async (cursoId: number) => {
   try {
@@ -2957,6 +2971,7 @@ function EvaluacionesTab({ showMessage }: { showMessage: (type: any, text: strin
   const [loading, setLoading] = useState(true);
   const [showCalificarModal, setShowCalificarModal] = useState(false);
   const [selectedEvaluacion, setSelectedEvaluacion] = useState<EvaluacionPendiente | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);   
 
   useEffect(() => {
     cargarEvaluaciones();
@@ -2994,11 +3009,15 @@ function EvaluacionesTab({ showMessage }: { showMessage: (type: any, text: strin
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-semibold">Gestión de Evaluaciones</h2>
-        <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+        <button
+        onClick={() => setShowCreateModal(true)} 
+         className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
           <Plus className="w-4 h-4" />
           Nueva Evaluación
         </button>
       </div>
+
+      
 
       <div className="flex gap-2 flex-wrap">
         {['pendientes', 'calificadas', 'todas'].map((f) => (
@@ -3065,6 +3084,19 @@ function EvaluacionesTab({ showMessage }: { showMessage: (type: any, text: strin
           </CardContent>
         </Card>
       )}
+
+
+      {showCreateModal && (   // 👈 nuevo
+        <CreateEvaluacionModal
+          onClose={() => {
+            setShowCreateModal(false);
+            cargarEvaluaciones();
+          }}
+          showMessage={showMessage}
+        />
+      )}
+
+      
 
       {showCalificarModal && selectedEvaluacion && (
         <CalificarModal
@@ -3420,6 +3452,24 @@ function CalificarModal({ evaluacion, onClose, showMessage }: CalificarModalProp
   const [puntuacion, setPuntuacion] = useState('');
   const [retroalimentacion, setRetroalimentacion] = useState('');
   const [saving, setSaving] = useState(false);
+  const [detalle, setDetalle] = useState<any>(null);
+  const [loadingDetalle, setLoadingDetalle] = useState(true);
+
+  useEffect(() => {
+    cargarDetalle();
+  }, []);
+
+  const cargarDetalle = async () => {
+    try {
+      setLoadingDetalle(true);
+      const response = await profesorAPI.evaluaciones.obtenerResultado(evaluacion.id);
+      setDetalle(response?.data || null);
+    } catch (error) {
+      console.error('Error cargando detalle del resultado:', error);
+    } finally {
+      setLoadingDetalle(false);
+    }
+  };
 
   const handleGuardar = async () => {
     try {
@@ -3440,42 +3490,111 @@ function CalificarModal({ evaluacion, onClose, showMessage }: CalificarModalProp
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Calificar Evaluación</DialogTitle>
           <DialogDescription>
             {evaluacion?.inscripcionCurso?.usuario?.nombres} - {evaluacion?.evaluacion?.titulo}
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="space-y-4 py-4">
-          <div>
-            <Label className="block text-sm font-medium text-gray-700 mb-1">
-              Puntuación Obtenida (0-{evaluacion?.evaluacion?.puntuacionMaxima || 20})
-            </Label>
-            <Input
-              type="number"
-              min="0"
-              max={evaluacion?.evaluacion?.puntuacionMaxima || 20}
-              step="0.5"
-              value={puntuacion}
-              onChange={(e) => setPuntuacion(e.target.value)}
-              placeholder="14.5"
-            />
-          </div>
 
-          <div>
-            <Label className="block text-sm font-medium text-gray-700 mb-1">
-              Retroalimentación
-            </Label>
-            <Textarea
-              value={retroalimentacion}
-              onChange={(e) => setRetroalimentacion(e.target.value)}
-              rows={6}
-              placeholder="Escribe comentarios para el estudiante..."
-            />
+        {loadingDetalle ? (
+          <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>
+        ) : (
+          <div className="space-y-4 py-2">
+            {/* Archivos del examen (si el profesor subió alguno) */}
+            {detalle?.evaluacion?.archivos?.length > 0 && (
+              <div>
+                <Label className="text-xs text-gray-500">Archivos del examen</Label>
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {detalle.evaluacion.archivos.map((a: any) => (
+                    
+                     <a key={a.id}
+                      href={a.enlaces?.ver || a.urlArchivo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs bg-gray-100 px-2 py-1 rounded flex items-center gap-1 hover:bg-gray-200"
+                    >
+                      <FileText className="h-3 w-3" /> {a.nombre}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Comentario del estudiante */}
+            {detalle?.comentarioEstudiante && (
+              <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                <Label className="text-xs text-blue-700">Comentario del estudiante</Label>
+                <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">{detalle.comentarioEstudiante}</p>
+              </div>
+            )}
+
+            {/* Archivos que subió el estudiante */}
+            {detalle?.archivos?.length > 0 && (
+              <div>
+                <Label className="text-xs text-gray-500">Archivos entregados por el estudiante</Label>
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {detalle.archivos.map((a: any) => (
+                    
+                    <a  key={a.id}
+                      href={a.enlaces?.ver || a.urlArchivo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs bg-green-50 border border-green-200 text-green-700 px-2 py-1 rounded flex items-center gap-1 hover:bg-green-100"
+                    >
+                      <FileText className="h-3 w-3" /> {a.nombre}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Respuestas de preguntas tipo desarrollo */}
+            {detalle?.evaluacion?.preguntas?.filter((p: any) => p.tipoPregunta === 'desarrollo').length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-xs text-gray-500">Respuestas de desarrollo</Label>
+                {detalle.evaluacion.preguntas
+                  .filter((p: any) => p.tipoPregunta === 'desarrollo')
+                  .map((p: any) => (
+                    <div key={p.id} className="border border-gray-200 rounded-lg p-3">
+                      <p className="text-sm font-medium text-gray-700">{p.pregunta}</p>
+                      <p className="text-sm text-gray-600 mt-1">
+                        {detalle.respuestas?.[p.id] || <span className="text-gray-400">Sin respuesta</span>}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            )}
+
+            <div>
+              <Label className="block text-sm font-medium text-gray-700 mb-1">
+                Puntuación Obtenida (0-{evaluacion?.evaluacion?.puntuacionMaxima || 20})
+              </Label>
+              <Input
+                type="number"
+                min="0"
+                max={evaluacion?.evaluacion?.puntuacionMaxima || 20}
+                step="0.5"
+                value={puntuacion}
+                onChange={(e) => setPuntuacion(e.target.value)}
+                placeholder="14.5"
+              />
+            </div>
+
+            <div>
+              <Label className="block text-sm font-medium text-gray-700 mb-1">
+                Retroalimentación
+              </Label>
+              <Textarea
+                value={retroalimentacion}
+                onChange={(e) => setRetroalimentacion(e.target.value)}
+                rows={5}
+                placeholder="Escribe comentarios para el estudiante..."
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <DialogFooter className="flex gap-3">
           <Button variant="outline" onClick={onClose} disabled={saving}>
@@ -3488,8 +3607,380 @@ function CalificarModal({ evaluacion, onClose, showMessage }: CalificarModalProp
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
 
-    
+
+
+function CreateEvaluacionModal({
+  onClose,
+  showMessage,
+}: {
+  onClose: () => void;
+  showMessage: (type: any, text: string) => void;
+}) {
+  const [cursos, setCursos] = useState<Curso[]>([]);
+  const [unidades, setUnidades] = useState<Unidad[]>([]);
+  const [formData, setFormData] = useState({
+    cursoId: '',
+    unidadId: '',
+    numeroEvaluacion: '1',
+    titulo: '',
+    descripcion: '',
+    tipo: 'evaluacion_unidad' as 'evaluacion_unidad' | 'examen_final' | 'test',
+    puntuacionMaxima: '20',
+    puntuacionMinimaAprobacion: '14',
+    duracionMinutos: '60',
+    intentosPermitidos: '1',
+    fechaDisponible: '',
+    fechaCierre: '',
+    instrucciones: '',
+  });
+  const [archivos, setArchivos] = useState<File[]>([]);
+  const [preguntas, setPreguntas] = useState<any[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    profesorAPI.cursos.obtenerMisCursosProfesor().then((res) => {
+      const data = res?.data || [];
+      setCursos(Array.isArray(data) ? data : []);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (formData.cursoId) {
+      profesorAPI.cursos.obtenerUnidadesCurso(parseInt(formData.cursoId)).then((res) => {
+        const data = res?.data || [];
+        setUnidades(Array.isArray(data) ? data : []);
+      });
+    } else {
+      setUnidades([]);
+    }
+  }, [formData.cursoId]);
+
+  const agregarPreguntaVacia = () => {
+    setPreguntas((prev) => [
+      ...prev,
+      {
+        pregunta: '',
+        tipoPregunta: 'multiple_choice',
+        opciones: '',
+        respuestaCorrecta: '',
+        puntos: '2',
+        orden: prev.length + 1,
+      },
+    ]);
+  };
+
+  const actualizarPregunta = (index: number, campo: string, valor: string) => {
+    setPreguntas((prev) =>
+      prev.map((p, i) => (i === index ? { ...p, [campo]: valor } : p))
+    );
+  };
+
+  const eliminarPregunta = (index: number) => {
+    setPreguntas((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async () => {
+    if (!formData.cursoId || !formData.titulo || !formData.tipo) {
+      showMessage('warning', 'Completa curso, título y tipo de evaluación');
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      // 1. Crear la evaluación (con archivos si hay)
+      const respEvaluacion = await profesorAPI.evaluaciones.crearEvaluacion({
+        cursoId: parseInt(formData.cursoId),
+        unidadId: formData.unidadId ? parseInt(formData.unidadId) : undefined,
+        numeroEvaluacion: parseInt(formData.numeroEvaluacion) || 1,
+        titulo: formData.titulo,
+        descripcion: formData.descripcion || undefined,
+        tipo: formData.tipo,
+        puntuacionMaxima: parseFloat(formData.puntuacionMaxima) || 20,
+        puntuacionMinimaAprobacion: parseFloat(formData.puntuacionMinimaAprobacion) || 14,
+        duracionMinutos: parseInt(formData.duracionMinutos) || 60,
+        intentosPermitidos: parseInt(formData.intentosPermitidos) || 1,
+        fechaDisponible: formData.fechaDisponible || undefined,
+        fechaCierre: formData.fechaCierre || undefined,
+        instrucciones: formData.instrucciones || undefined,
+        archivos,
+      });
+
+      const evaluacionId = respEvaluacion?.data?.id ?? respEvaluacion?.data?.evaluacion?.id;
+
+      // 2. Crear cada pregunta (si el profesor agregó alguna)
+      if (evaluacionId && preguntas.length > 0) {
+        for (const p of preguntas) {
+          if (!p.pregunta.trim()) continue;
+          await profesorAPI.evaluaciones.agregarPregunta({
+            evaluacionId,
+            pregunta: p.pregunta,
+            tipoPregunta: p.tipoPregunta,
+            opciones:
+              p.tipoPregunta === 'multiple_choice'
+                ? p.opciones.split(',').map((o: string) => o.trim()).filter(Boolean)
+                : undefined,
+            respuestaCorrecta: p.respuestaCorrecta || undefined,
+            puntos: parseFloat(p.puntos) || 1,
+            orden: p.orden,
+          });
+        }
+      }
+
+      showMessage('success', 'Evaluación creada exitosamente');
+      onClose();
+    } catch (error) {
+      console.error('Error creando evaluación:', error);
+      showMessage('error', 'Error al crear la evaluación');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5 text-blue-600" />
+            Nueva Evaluación
+          </DialogTitle>
+          <DialogDescription>
+            Crea un examen o evaluación de unidad, con archivos y preguntas opcionales
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Curso *</Label>
+              <Select
+                value={formData.cursoId}
+                onValueChange={(v) => setFormData({ ...formData, cursoId: v, unidadId: '' })}
+              >
+                <SelectTrigger><SelectValue placeholder="Seleccionar curso" /></SelectTrigger>
+                <SelectContent>
+                  {cursos.map((c) => (
+                    <SelectItem key={c.id} value={c.id.toString()}>{c.nombre}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Unidad (opcional)</Label>
+              <Select
+                value={formData.unidadId}
+                onValueChange={(v) => setFormData({ ...formData, unidadId: v })}
+                disabled={!formData.cursoId}
+              >
+                <SelectTrigger><SelectValue placeholder="Curso completo" /></SelectTrigger>
+                <SelectContent>
+                  {unidades.map((u) => (
+                    <SelectItem key={u.id} value={u.id.toString()}>{u.titulo}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div>
+            <Label>Título *</Label>
+            <Input
+              value={formData.titulo}
+              onChange={(e) => setFormData({ ...formData, titulo: e.target.value })}
+              placeholder="Ej: Examen Final - Módulo 1"
+            />
+          </div>
+
+          <div>
+            <Label>Descripción</Label>
+            <Textarea
+              value={formData.descripcion}
+              onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
+              rows={2}
+            />
+          </div>
+
+          <div>
+            <Label>Instrucciones (texto libre, opcional si prefieres preguntas)</Label>
+            <Textarea
+              value={formData.instrucciones}
+              onChange={(e) => setFormData({ ...formData, instrucciones: e.target.value })}
+              placeholder="1. ¿Qué es React?&#10;2. Explique useState..."
+              rows={3}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <Label>Tipo *</Label>
+              <Select
+                value={formData.tipo}
+                onValueChange={(v: any) => setFormData({ ...formData, tipo: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="evaluacion_unidad">Evaluación de unidad</SelectItem>
+                  <SelectItem value="examen_final">Examen final</SelectItem>
+                  <SelectItem value="test">Test</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Puntuación máxima</Label>
+              <Input
+                type="number"
+                value={formData.puntuacionMaxima}
+                onChange={(e) => setFormData({ ...formData, puntuacionMaxima: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Mínima aprobación</Label>
+              <Input
+                type="number"
+                value={formData.puntuacionMinimaAprobacion}
+                onChange={(e) => setFormData({ ...formData, puntuacionMinimaAprobacion: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <Label>Duración (min)</Label>
+              <Input
+                type="number"
+                value={formData.duracionMinutos}
+                onChange={(e) => setFormData({ ...formData, duracionMinutos: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Intentos permitidos</Label>
+              <Input
+                type="number"
+                value={formData.intentosPermitidos}
+                onChange={(e) => setFormData({ ...formData, intentosPermitidos: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>N° Evaluación</Label>
+              <Input
+                type="number"
+                value={formData.numeroEvaluacion}
+                onChange={(e) => setFormData({ ...formData, numeroEvaluacion: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Disponible desde</Label>
+              <Input
+                type="datetime-local"
+                value={formData.fechaDisponible}
+                onChange={(e) => setFormData({ ...formData, fechaDisponible: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label>Cierra</Label>
+              <Input
+                type="datetime-local"
+                value={formData.fechaCierre}
+                onChange={(e) => setFormData({ ...formData, fechaCierre: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {/* Archivos del examen */}
+          <div>
+            <Label>Archivos del examen (PDF, DOCX, etc.)</Label>
+            <Input
+              type="file"
+              multiple
+              onChange={(e) => setArchivos(Array.from(e.target.files || []))}
+            />
+            {archivos.length > 0 && (
+              <ul className="text-xs text-gray-500 mt-1 space-y-0.5">
+                {archivos.map((f, i) => <li key={i}>📎 {f.name}</li>)}
+              </ul>
+            )}
+          </div>
+
+          {/* Preguntas interactivas (opcional) */}
+          <div className="border-t pt-4">
+            <div className="flex items-center justify-between mb-2">
+              <Label className="text-base">Preguntas interactivas (opcional)</Label>
+              <Button type="button" size="sm" variant="outline" onClick={agregarPreguntaVacia} className="gap-1">
+                <Plus className="h-3.5 w-3.5" /> Agregar pregunta
+              </Button>
+            </div>
+
+            {preguntas.map((p, i) => (
+              <Card key={i} className="mb-2">
+                <CardContent className="p-3 space-y-2">
+                  <div className="flex justify-between items-start gap-2">
+                    <Textarea
+                      value={p.pregunta}
+                      onChange={(e) => actualizarPregunta(i, 'pregunta', e.target.value)}
+                      placeholder={`Pregunta ${i + 1}`}
+                      rows={2}
+                      className="flex-1"
+                    />
+                    <Button type="button" size="sm" variant="ghost" onClick={() => eliminarPregunta(i)}>
+                      <X className="h-4 w-4 text-red-500" />
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Select
+                      value={p.tipoPregunta}
+                      onValueChange={(v) => actualizarPregunta(i, 'tipoPregunta', v)}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="multiple_choice">Opción múltiple</SelectItem>
+                        <SelectItem value="verdadero_falso">Verdadero/Falso</SelectItem>
+                        <SelectItem value="desarrollo">Desarrollo</SelectItem>
+                        <SelectItem value="completar">Completar</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      type="number"
+                      value={p.puntos}
+                      onChange={(e) => actualizarPregunta(i, 'puntos', e.target.value)}
+                      placeholder="Puntos"
+                    />
+                    {p.tipoPregunta !== 'desarrollo' && (
+                      <Input
+                        value={p.respuestaCorrecta}
+                        onChange={(e) => actualizarPregunta(i, 'respuestaCorrecta', e.target.value)}
+                        placeholder="Respuesta correcta"
+                      />
+                    )}
+                  </div>
+                  {p.tipoPregunta === 'multiple_choice' && (
+                    <Input
+                      value={p.opciones}
+                      onChange={(e) => actualizarPregunta(i, 'opciones', e.target.value)}
+                      placeholder="Opciones separadas por coma: A, B, C, D"
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        <DialogFooter className="flex gap-3">
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button onClick={handleSubmit} disabled={saving}>
+            {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+            Crear Evaluación
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

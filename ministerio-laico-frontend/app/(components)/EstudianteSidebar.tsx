@@ -15,6 +15,9 @@ import {
   Menu,
   X
 } from 'lucide-react';
+import FullScreenLoading from '@/app/(components)/FullScreenLoading';
+
+
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -27,12 +30,20 @@ const NAV_ITEMS = [
 export default function EstudianteSidebar() {
   const pathname = usePathname();
   const router = useRouter();
+   
   const [abiertoMovil, setAbiertoMovil] = useState(false);
+
+    const { isLoading } = useAuthStore();
 
   const handleLogout = () => {
     useAuthStore.getState().logout();
     router.push('/auth/login');
   };
+
+
+   if (isLoading) {
+    return <FullScreenLoading text="Verificando tu sesión..." />;
+  }
 
   const contenidoNav = (
     <>

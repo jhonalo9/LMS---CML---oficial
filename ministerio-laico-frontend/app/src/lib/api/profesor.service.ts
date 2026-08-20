@@ -65,7 +65,7 @@ export const evaluacionesService = {
     numeroEvaluacion: number;
     titulo: string;
     descripcion?: string;
-    tipo: 'evaluacion_unidad' | 'examen_final';
+    tipo: 'evaluacion_unidad' | 'examen_final' | 'test';
     puntuacionMaxima?: number;
     puntuacionMinimaAprobacion?: number;
     duracionMinutos?: number;
@@ -73,8 +73,22 @@ export const evaluacionesService = {
     fechaDisponible?: string;
     fechaCierre?: string;
     instrucciones?: string;
+    archivos?: File[];
   }) => {
-    const response = await apiClient.post('/evaluaciones', data);
+    const formData = new FormData();
+    Object.entries(data).forEach(([key, value]) => {
+      if (key === 'archivos') return;
+      if (value !== undefined && value !== null && value !== '') {
+        formData.append(key, value.toString());
+      }
+    });
+    if (data.archivos && data.archivos.length > 0) {
+      data.archivos.forEach((file) => formData.append('archivos', file));
+    }
+
+    const response = await apiClient.post('/evaluaciones', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return response.data;
   },
 

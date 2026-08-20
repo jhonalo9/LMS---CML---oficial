@@ -340,7 +340,7 @@ const AdminDashboard = () => {
   const [asignarProfesorForm, setAsignarProfesorForm] = useState({
     cursoId: 0,
     profesorId: 0,
-    esPrincipal: false
+    esPrincipal: true
   });
 
   const [archivoSeleccionado, setArchivoSeleccionado] = useState<File | null>(null);
@@ -1222,7 +1222,7 @@ const toggleContenido = (contenidoId: number) => {
         setAsignarProfesorForm({
           cursoId: 0,
           profesorId: 0,
-          esPrincipal: false
+          esPrincipal: true
         });
         setIsAsignarProfesorDialogOpen(false);
         if (cursoSeleccionado) {
@@ -1856,12 +1856,18 @@ const generarCodigoCurso = () => {
                           </div>
 
                           {/* Profesores asignados */}
-                          {curso.profesores && curso.profesores.length > 0 && (
+                          {curso.profesores && curso.profesores.length > 0 ? (
                             <div className="flex items-center gap-1 mt-2 text-xs text-gray-500">
                               <UserCheck className="h-3 w-3" />
                               <span>
-                                {curso.profesores.length} profesor{curso.profesores.length > 1 ? 'es' : ''}
+                                {curso.profesores.length} profesor
+                                {curso.profesores.length > 1 ? 'es' : ''}
                               </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1 mt-2 text-xs text-red-500">
+                              <UserCheck className="h-3 w-3" />
+                              <span>Sin profesor</span>
                             </div>
                           )}
 
@@ -2022,10 +2028,17 @@ const generarCodigoCurso = () => {
               }`}
               onClick={() => {
                 if (tieneProfesores) {
-                  // Mostrar información de profesores en un modal o alerta
-                  const profesoresList = cursoActual.profesores?.map(p => `• ${p.profesor.nombres} ${p.profesor.apellidos}${p.esPrincipal ? ' ⭐ Principal' : ''}`)
-                    .join('\n');
-                  alert(`👨‍🏫 Profesores asignados a "${cursoActual.nombre}":\n\n${profesoresList}`);
+                  const profesoresList = cursoActual.profesores?.map(p => 
+                    `• ${p.profesor.nombres} ${p.profesor.apellidos}${p.esPrincipal ? ' ⭐ Principal' : ''}`
+                  ).join('\n');
+                  
+                  const cambiar = confirm(
+                    `👨‍🏫 Profesores asignados a "${cursoActual.nombre}":\n\n${profesoresList}\n\n¿Deseas asignar/cambiar el profesor?`
+                  );
+                  
+                  if (cambiar) {
+                    abrirDialogoAsignarProfesor();
+                  }
                 } else {
                   abrirDialogoAsignarProfesor();
                 }
@@ -2736,7 +2749,7 @@ const generarCodigoCurso = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex items-center space-x-2">
+                {/**<div className="flex items-center space-x-2">
                   <input
                     type="checkbox"
                     id="es-principal"
@@ -2750,7 +2763,7 @@ const generarCodigoCurso = () => {
                   <Label htmlFor="es-principal" className="text-sm font-normal">
                     Marcar como profesor principal
                   </Label>
-                </div>
+                </div>**/}
                 <div className="text-sm text-gray-500">
                   <p>Curso seleccionado: <strong>{cursos.find(c => c.id === cursoSeleccionado)?.nombre}</strong></p>
                 </div>

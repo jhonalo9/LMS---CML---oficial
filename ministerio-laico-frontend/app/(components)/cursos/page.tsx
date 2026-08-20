@@ -13,6 +13,8 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { BookOpen } from 'lucide-react';
 
+import FullScreenLoading from '../FullScreenLoading';
+
 export default function MisCursosPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuthStore();
@@ -43,12 +45,10 @@ export default function MisCursosPage() {
   };
 
   if (authLoading || loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-      </div>
-    );
+    return <FullScreenLoading/>
   }
+
+ 
 
   return (
     <div className="min-h-screen bg-gray-50 m-7 md:pl-60">

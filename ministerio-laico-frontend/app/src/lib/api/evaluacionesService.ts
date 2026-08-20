@@ -13,6 +13,10 @@ interface Evaluacion {
   duracionMinutos: number;
   intentosPermitidos: number;
   activa: boolean;
+  instrucciones?: string;
+  preguntas?: any[];
+  archivos?: any[];
+  intentosDisponibles?: number;
 }
 
 export const evaluacionesService = {
@@ -28,11 +32,28 @@ export const evaluacionesService = {
     return response.data;
   },
 
-  // Enviar respuestas
-  async enviarRespuestas(evaluacionId: number, respuestas: any, tiempoEmpleadoMinutos?: number): Promise<ApiResponse<any>> {
-    const response = await apiClient.post(`/evaluaciones/${evaluacionId}/enviar`, {
-      respuestas,
-      tiempoEmpleadoMinutos
+  // Enviar respuestas (ahora con comentario y archivos opcionales)
+  async enviarRespuestas(
+    evaluacionId: number,
+    respuestas: any,
+    tiempoEmpleadoMinutos?: number,
+    comentarioEstudiante?: string,
+    archivos?: File[]
+  ): Promise<ApiResponse<any>> {
+    const formData = new FormData();
+    formData.append('respuestas', JSON.stringify(respuestas));
+    if (tiempoEmpleadoMinutos !== undefined) {
+      formData.append('tiempoEmpleadoMinutos', tiempoEmpleadoMinutos.toString());
+    }
+    if (comentarioEstudiante) {
+      formData.append('comentarioEstudiante', comentarioEstudiante);
+    }
+    if (archivos && archivos.length > 0) {
+      archivos.forEach((file) => formData.append('archivos', file));
+    }
+
+    const response = await apiClient.post(`/evaluaciones/${evaluacionId}/enviar`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
     });
     return response.data;
   },
@@ -49,9 +70,10 @@ export const evaluacionesService = {
     return response.data;
   },
 
-
   async getNotasCurso(cursoId: number): Promise<ApiResponse<any>> {
-  const response = await apiClient.get(`/evaluaciones/notas/curso/${cursoId}`);
-  return response.data;
-}
+    const response = await apiClient.get(`/evaluaciones/notas/curso/${cursoId}`);
+    return response.data;
+  }
 };
+
+export default evaluacionesService;

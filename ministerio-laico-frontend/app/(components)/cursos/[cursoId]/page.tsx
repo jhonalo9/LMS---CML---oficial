@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+
+import FullScreenLoading from '@/app/(components)/FullScreenLoading';
 import {
   BookOpen, FileText, FileQuestion, Award, Video,
   Download, PlayCircle, CheckCircle, Calendar,
@@ -59,6 +61,9 @@ export default function CursoDetallePage() {
   const [evaluaciones, setEvaluaciones] = useState<any[]>([]);
   const [clasesZoom, setClasesZoom] = useState<any[]>([]);
   const [notas, setNotas] = useState<NotasResponse | null>(null);
+
+  // Arriba, junto a los demás estados
+const [evaluacionSeleccionada, setEvaluacionSeleccionada] = useState<number | null>(null);
 
 
   const [loading, setLoading] = useState(true);
@@ -139,7 +144,258 @@ export default function CursoDetallePage() {
   } finally {
     setLoading(false);
   }
+
+
+  function RendirEvaluacionModal({
+  evaluacionId,
+  onClose,
+  onCompletado,
+}: {
+  evaluacionId: number;
+  onClose: () => void;
+  onCompletado: () => void;
+}) {
+  const [evaluacion, setEvaluacion] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [respuestas, setRespuestas] = useState<Record<number, string>>({});
+  const [comentarioEstudiante, setComentarioEstudiante] = useState('');
+  const [archivos, setArchivos] = useState<File[]>([]);
+  const [enviando, setEnviando] = useState(false);
+  const [inicioTimestamp] = useState(Date.now());
+
+  useEffect(() => {
+    cargarEvaluacion();
+  }, []);
+
+  const cargarEvaluacion = async () => {
+    try {
+      setLoading(true);
+      const res = await evaluacionesService.getEvaluacion(evaluacionId);
+      if (res.success) {
+        setEvaluacion(res.data);
+      }
+    } catch (error) {
+      console.error('Error cargando evaluación:', error);
+      alert('No se pudo cargar la evaluación');
+      onClose();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRespuesta = (preguntaId: number, valor: string) => {
+    setRespuestas((prev) => ({ ...prev, [preguntaId]: valor }));
+  };
+
+  const handleEnviar = async () => {
+    if (!evaluacion) return;
+
+    // Validar preguntas cerradas respondidas (opcional, no bloqueante para desarrollo)
+    const preguntasSinResponder = (evaluacion.preguntas || []).filter(
+      (p: any) => !respuestas[p.id]?.trim()
+    );
+    if (preguntasSinResponder.length > 0) {
+      const continuar = confirm(
+        `Tienes ${preguntasSinResponder.length} pregunta(s) sin responder. ¿Deseas enviar de todos modos?`
+      );
+      if (!continuar) return;
+    }
+
+    try {
+      setEnviando(true);
+      const tiempoEmpleadoMinutos = Math.round((Date.now() - inicioTimestamp) / 60000);
+
+      const res = await evaluacionesService.enviarRespuestas(
+        evaluacionId,
+        respuestas,
+        tiempoEmpleadoMinutos,
+        comentarioEstudiante || undefined,
+        archivos
+      );
+
+      if (res.success) {
+        alert('¡Evaluación enviada exitosamente!');
+        onCompletado();
+        onClose();
+      } else {
+        alert(res.message || 'Error al enviar la evaluación');
+      }
+    } catch (error) {
+      console.error('Error enviando evaluación:', error);
+      alert('Error al enviar la evaluación. Intenta nuevamente.');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileQuestion className="h-5 w-5 text-purple-600" />
+            {loading ? 'Cargando...' : evaluacion?.titulo}
+          </DialogTitle>
+          {evaluacion?.descripcion && (
+            <DialogDescription>{evaluacion.descripcion}</DialogDescription>
+          )}
+        </DialogHeader>
+
+        {loading ? (
+          <div className="flex justify-center py-10">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+          </div>
+        ) : (
+          <div className="space-y-5 py-2">
+            {/* Instrucciones en texto libre (si el profesor las puso ahí) */}
+            {evaluacion?.instrucciones && (
+              <div className="bg-gray-50 border rounded-lg p-4">
+                <p className="text-sm font-medium text-gray-700 mb-1">Instrucciones</p>
+                <p className="text-sm text-gray-600 whitespace-pre-wrap">{evaluacion.instrucciones}</p>
+              </div>
+            )}
+
+            {/* Archivos del examen que subió el profesor */}
+            {evaluacion?.archivos?.length > 0 && (
+              <div>
+                <Label className="text-xs text-gray-500">Material del examen</Label>
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {evaluacion.archivos.map((a: any) => (
+                    
+                     <a key={a.id}
+                      href={a.enlaces?.ver || a.urlArchivo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs bg-blue-50 border border-blue-200 text-blue-700 px-2 py-1 rounded flex items-center gap-1 hover:bg-blue-100"
+                    >
+                      <FileText className="h-3 w-3" /> {a.nombre}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Preguntas interactivas */}
+            {evaluacion?.preguntas?.length > 0 && (
+              <div className="space-y-4">
+                {evaluacion.preguntas.map((p: any, idx: number) => (
+                  <div key={p.id} className="border rounded-lg p-4">
+                    <p className="font-medium text-gray-800 mb-3">
+                      {idx + 1}. {p.pregunta}
+                      <span className="text-xs text-gray-400 ml-2">({p.puntos} pts)</span>
+                    </p>
+
+                    {p.tipoPregunta === 'multiple_choice' && Array.isArray(p.opciones) && (
+                      <div className="space-y-2">
+                        {p.opciones.map((op: string, i: number) => (
+                          <label key={i} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <input
+                              type="radio"
+                              name={`pregunta-${p.id}`}
+                              checked={respuestas[p.id] === op}
+                              onChange={() => handleRespuesta(p.id, op)}
+                            />
+                            {op}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
+                    {p.tipoPregunta === 'verdadero_falso' && (
+                      <div className="flex gap-4">
+                        {['verdadero', 'falso'].map((op) => (
+                          <label key={op} className="flex items-center gap-2 text-sm cursor-pointer capitalize">
+                            <input
+                              type="radio"
+                              name={`pregunta-${p.id}`}
+                              checked={respuestas[p.id] === op}
+                              onChange={() => handleRespuesta(p.id, op)}
+                            />
+                            {op}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
+                    {(p.tipoPregunta === 'desarrollo' || p.tipoPregunta === 'completar') && (
+                      <Textarea
+                        value={respuestas[p.id] || ''}
+                        onChange={(e) => handleRespuesta(p.id, e.target.value)}
+                        placeholder="Escribe tu respuesta..."
+                        rows={p.tipoPregunta === 'desarrollo' ? 4 : 2}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Comentario opcional */}
+            <div>
+              <Label>Comentario para el profesor (opcional)</Label>
+              <Textarea
+                value={comentarioEstudiante}
+                onChange={(e) => setComentarioEstudiante(e.target.value)}
+                placeholder="Ej: Profesor, adjunto mi desarrollo completo en el archivo..."
+                rows={3}
+              />
+            </div>
+
+            {/* Archivos opcionales */}
+            <div>
+              <Label>Adjuntar archivos (opcional)</Label>
+              <Input
+                type="file"
+                multiple
+                onChange={(e) => setArchivos(Array.from(e.target.files || []))}
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip"
+              />
+              {archivos.length > 0 && (
+                <ul className="text-xs text-gray-500 mt-1 space-y-0.5">
+                  {archivos.map((f, i) => <li key={i}>📎 {f.name}</li>)}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        <DialogFooter className="flex gap-3">
+          <Button variant="outline" onClick={onClose} disabled={enviando}>
+            Cancelar
+          </Button>
+          <Button onClick={handleEnviar} disabled={enviando || loading}>
+            {enviando ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Enviando...
+              </>
+            ) : (
+              'Enviar Evaluación'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+      {evaluacionSeleccionada && (
+  <RendirEvaluacionModal
+    evaluacionId={evaluacionSeleccionada}
+    onClose={() => setEvaluacionSeleccionada(null)}
+    onCompletado={() => {
+      // Recargar notas y evaluaciones tras enviar
+      loadCursoData();
+    }}
+  />
+)}
+    </Dialog>
+
+    
+  );
+}
+
+
+  
 };
+
+
 
 
 
@@ -301,11 +557,7 @@ export default function CursoDetallePage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-      </div>
-    );
+    return <FullScreenLoading />;
   }
 
   if (!curso) {
@@ -324,7 +576,7 @@ export default function CursoDetallePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 md:pl-64">
+    <div className="min-h-screen bg-gray-50 md:pl-50">
       <EstudianteSidebar />
       {/* Header del Curso */}
       <div className="bg-gradient-to-r from-green-600 to-yellow-600 text-white">
@@ -593,7 +845,10 @@ export default function CursoDetallePage() {
                             </div>
                           </div>
 
-                          <Button className="w-full">
+                          <Button
+                            className="w-full"
+                            onClick={() => setEvaluacionSeleccionada(evalItem.id)}
+                          >
                             {evalItem.activa ? 'Comenzar Evaluación' : 'Ver Resultados'}
                           </Button>
                         </div>
@@ -938,6 +1193,22 @@ export default function CursoDetallePage() {
                             <p className="text-sm">{resultado.retroalimentacionProfesor}</p>
                             </div>
                         )}
+
+                        {resultado.archivos?.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {resultado.archivos.map((a: any) => (
+                              
+                              <a key={a.id}
+                                href={a.enlaces?.ver || a.urlArchivo}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs bg-gray-100 px-2 py-1 rounded flex items-center gap-1 hover:bg-gray-200"
+                              >
+                                <FileText className="h-3 w-3" /> {a.nombre}
+                              </a>
+                            ))}
+                            </div>
+)}
                         </div>
                     ))}
                     </div>
@@ -1248,6 +1519,9 @@ export default function CursoDetallePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+
+
 
       {/* Modal de Detalle de Actividad */}
       <Dialog open={showDetalleModal} onOpenChange={setShowDetalleModal}>

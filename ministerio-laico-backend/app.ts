@@ -3,8 +3,10 @@ import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import morgan from 'morgan';
-import rateLimit from 'express-rate-limit';
+import {apiLimiter} from "./src/middleware/rateLimit";
 import dotenv from 'dotenv';
+
+
 
 // Importar rutas
 import routes from './src/routes/index';
@@ -30,15 +32,8 @@ app.use(cors({
 }));
 
 // Rate limiting
-const limiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW || '10') * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '500'),
-  message: 'Demasiadas peticiones desde esta IP, por favor intenta más tarde.',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
 
-app.use('/api/', limiter);
+app.use('/api/', apiLimiter);
 
 // ======================
 // MIDDLEWARES DE PARSEO

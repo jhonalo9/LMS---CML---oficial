@@ -3,7 +3,7 @@ import * as actividadController from '../controllers/actividad.controller';
 
 import { authMiddleware, authorizeRoles } from '../middleware/auth.middleware';
 // ⚠️ Ajusta esta ruta al archivo real de tu config de multer (no lo has compartido aún).
-import { upload } from '../config/multer';
+import { uploadDrive } from '../config/multer';
 
 const router = Router();
 
@@ -30,7 +30,7 @@ router.post(
   '/:actividadId/entregar',
   authMiddleware,
   authorizeRoles('estudiante'),
-  upload.single('archivo'),
+  uploadDrive.single('archivo'),
   actividadController.entregarActividad
 );
 router.get(

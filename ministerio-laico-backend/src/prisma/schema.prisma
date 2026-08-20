@@ -282,6 +282,7 @@ model Evaluacion {
   unidad     Unidad?               @relation(fields: [unidadId], references: [id], onDelete: SetNull)
   preguntas  PreguntaEvaluacion[]
   resultados ResultadoEvaluacion[]
+  archivos   ArchivoEvaluacion[]
 }
 
 enum TipoActividad {
@@ -311,8 +312,29 @@ model Actividad {
 
   unidad   Unidad             @relation(fields: [unidadId], references: [id], onDelete: Cascade)
   entregas EntregaActividad[]
+  
 
   @@index([unidadId])
+}
+
+
+
+model ArchivoEvaluacion {
+  id           Int      @id @default(autoincrement())
+  evaluacionId Int
+
+  nombre       String
+  urlArchivo   String
+  tipoArchivo  String?
+  tamanoMb     Decimal? @db.Decimal(10, 2)
+  driveFileId  String?
+
+  fechaSubida  DateTime @default(now())
+  activo       Boolean  @default(true)
+
+  evaluacion Evaluacion @relation(fields: [evaluacionId],references: [id],onDelete: Cascade)
+
+  @@index([evaluacionId])
 }
 
 enum EstadoEntrega {
@@ -494,23 +516,49 @@ model ResultadoEvaluacion {
   inscripcionCursoId        Int
   evaluacionId              Int
   intentoNumero             Int       @default(1)
+
   puntuacionObtenida        Decimal?  @db.Decimal(5, 2)
   porcentaje                Decimal?  @db.Decimal(5, 2)
   aprobado                  Boolean?
+
   respuestas                Json?
+  comentarioEstudiante String? @db.Text
+
   fechaInicio               DateTime  @default(now())
   fechaFinalizacion         DateTime?
   tiempoEmpleadoMinutos     Int?
+
   calificado                Boolean   @default(false)
   calificadoPorId           Int?
   fechaCalificacion         DateTime?
   retroalimentacionProfesor String?   @db.Text
+  
 
   // Relaciones
   inscripcionCurso InscripcionCurso @relation(fields: [inscripcionCursoId], references: [id], onDelete: Cascade)
   evaluacion       Evaluacion       @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
   calificadoPor    Usuario?         @relation("ProfesorCalificacion", fields: [calificadoPorId], references: [id], onDelete: SetNull)
+  archivos ArchivoResultadoEvaluacion[]
   // REMOVIDO: estudiante - accede al estudiante mediante inscripcionCurso.usuario
+}
+
+
+model ArchivoResultadoEvaluacion {
+  id          Int      @id @default(autoincrement())
+  resultadoId Int
+
+  nombre      String
+  urlArchivo  String
+  tipoArchivo String?
+  tamanoMb    Decimal? @db.Decimal(10, 2)
+  driveFileId String?
+
+  fechaSubida DateTime @default(now())
+  activo      Boolean  @default(true)
+
+  resultado ResultadoEvaluacion @relation(fields: [resultadoId],references: [id],onDelete: Cascade)
+
+  @@index([resultadoId])
 }
 
 model Certificado {

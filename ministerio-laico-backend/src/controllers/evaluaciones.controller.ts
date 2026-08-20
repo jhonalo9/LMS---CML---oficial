@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { prisma} from '../lib/prisma';
 import { sendSuccess, sendError, sendCreated } from '../utils/response.utils';
 import { crearEvaluacionSchema, crearPreguntaSchema } from '../validators/curso.validator';
+import driveStorage from '../config/googleDriveConfig';
+
 
 //const prisma = new PrismaClient();
 
@@ -20,7 +22,32 @@ export const crearEvaluacion = async (req: Request, res: Response) => {
       }
     });
 
-    return sendCreated(res, evaluacion, 'Evaluación creada exitosamente');
+    const archivos = req.files as Express.Multer.File[] | undefined;
+    let archivosCreados: any[] = [];
+
+    if (archivos && archivos.length > 0) {
+      for (const archivo of archivos) {
+        try {
+          const resultadoUpload = await driveStorage.uploadContenido(archivo.path, 'otro');
+
+          const archivoDb = await prisma.archivoEvaluacion.create({
+            data: {
+              evaluacionId: evaluacion.id,
+              nombre: archivo.originalname,
+              urlArchivo: resultadoUpload.webViewLink,
+              driveFileId: resultadoUpload.id,
+              tipoArchivo: archivo.mimetype,
+              tamanoMb: driveStorage.bytesToMB(resultadoUpload.size)
+            }
+          });
+          archivosCreados.push(archivoDb);
+        } catch (uploadError) {
+          console.error('❌ Error subiendo archivo de evaluación a Drive:', uploadError);
+        }
+      }
+    }
+
+    return sendCreated(res, { ...evaluacion, archivos: archivosCreados }, 'Evaluación creada exitosamente');
   } catch (error) {
     throw error;
   }
@@ -91,8 +118,9 @@ export const obtenerEvaluacion = async (req: Request, res: Response) => {
         curso: true,
         unidad: true,
         preguntas: {
-          orderBy: { orden: 'asc' }
-        }
+          orderBy: { orden: 'asc' },
+        },
+        archivos: { where: { activo: true } }  
       }
     });
 
@@ -133,8 +161,19 @@ export const obtenerEvaluacion = async (req: Request, res: Response) => {
       }));
     }
 
-    return sendSuccess(res, {
+    const evaluacionConEnlaces = {
       ...evaluacion,
+      archivos: evaluacion.archivos.map(a => ({
+        ...a,
+        enlaces: a.driveFileId ? {
+          ver: a.urlArchivo,
+          descarga: driveStorage.getDirectDownloadLink(a.driveFileId)
+        } : null
+      }))
+    };
+
+    return sendSuccess(res, {
+      ...evaluacionConEnlaces,
       intentosDisponibles: evaluacion.intentosPermitidos - intentosRealizados
     });
   } catch (error) {
@@ -148,8 +187,13 @@ export const obtenerEvaluacion = async (req: Request, res: Response) => {
 export const enviarRespuestas = async (req: Request, res: Response) => {
   try {
     const { evaluacionId } = req.params;
-    const { respuestas, tiempoEmpleadoMinutos } = req.body;
     const usuarioId = req.user!.id;
+    const { tiempoEmpleadoMinutos, comentarioEstudiante } = req.body;
+    const respuestas = typeof req.body.respuestas === 'string'
+      ? JSON.parse(req.body.respuestas)
+      : req.body.respuestas;
+
+
 
     // Obtener evaluación
     const evaluacion = await prisma.evaluacion.findUnique({
@@ -210,14 +254,37 @@ export const enviarRespuestas = async (req: Request, res: Response) => {
         evaluacionId: evaluacion.id,
         intentoNumero: intentosAnteriores + 1,
         respuestas: respuestas,
+        comentarioEstudiante: comentarioEstudiante || null,
         puntuacionObtenida,
         porcentaje,
         aprobado,
         fechaFinalizacion: new Date(),
         tiempoEmpleadoMinutos,
-        calificado: !evaluacion.preguntas.some((p:any) => p.tipoPregunta === 'desarrollo')
+        calificado: !evaluacion.preguntas.some((p: any) => p.tipoPregunta === 'desarrollo')
       }
     });
+
+    const archivos = req.files as Express.Multer.File[] | undefined;
+    if (archivos && archivos.length > 0) {
+      for (const archivo of archivos) {
+        try {
+          const resultadoUpload = await driveStorage.uploadContenido(archivo.path, 'otro');
+
+          await prisma.archivoResultadoEvaluacion.create({
+            data: {
+              resultadoId: resultado.id,
+              nombre: archivo.originalname,
+              urlArchivo: resultadoUpload.webViewLink,
+              driveFileId: resultadoUpload.id,
+              tipoArchivo: archivo.mimetype,
+              tamanoMb: driveStorage.bytesToMB(resultadoUpload.size)
+            }
+          });
+        } catch (uploadError) {
+          console.error('❌ Error subiendo archivo de respuesta a Drive:', uploadError);
+        }
+      }
+    }
 
     // Notificación
     await prisma.notificacion.create({
@@ -249,8 +316,10 @@ export const obtenerResultado = async (req: Request, res: Response) => {
       include: {
         evaluacion: {
           include: {
-            preguntas: true
-          }
+            preguntas: true,
+            archivos:true
+          },
+        
         },
         inscripcionCurso: {
           include: {
@@ -268,7 +337,8 @@ export const obtenerResultado = async (req: Request, res: Response) => {
             nombres: true,
             apellidos: true
           }
-        }
+        },
+        archivos: true 
       }
     });
 
@@ -281,7 +351,30 @@ export const obtenerResultado = async (req: Request, res: Response) => {
       return sendError(res, 'No tienes acceso a este resultado', 403);
     }
 
-    return sendSuccess(res, resultado);
+
+    const resultadoConEnlaces = {
+      ...resultado,
+      archivos: resultado.archivos.map(a => ({
+        ...a,
+        enlaces: a.driveFileId ? {
+          ver: a.urlArchivo,
+          descarga: driveStorage.getDirectDownloadLink(a.driveFileId)
+        } : null
+      })),
+      evaluacion: {
+        ...resultado.evaluacion,
+        archivos: resultado.evaluacion.archivos.map(a => ({
+          ...a,
+          enlaces: a.driveFileId ? {
+            ver: a.urlArchivo,
+            descarga: driveStorage.getDirectDownloadLink(a.driveFileId)
+          } : null
+        }))
+      }
+    };
+
+
+    return sendSuccess(res, resultadoConEnlaces);
   } catch (error) {
     throw error;
   }
